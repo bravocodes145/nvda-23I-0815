@@ -8,6 +8,8 @@ AWS deployment: [API health](http://13.239.232.157:8000/health), [API documentat
 
 Start with the [evaluator quickstart](EVALUATOR.md) for credential-free reproduction and the [screenshot index](evidence/README.md) for each tested requirement. The operational image and serving model are pinned in the evaluator guide.
 
+At the scheduled replay, the instructor can connect their Market API through the [HTTPS setup window](https://13-239-232-157.sslip.io/). Use the privately shared setup key.
+
 ## Run from a fresh clone
 
 Requires Git, Docker Compose and Python 3.13 for DVC retrieval. No instructor credentials are required in offline mode.

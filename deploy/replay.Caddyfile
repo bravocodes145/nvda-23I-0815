@@ -1,0 +1,22 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$REPLAY_SETUP_HOST} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	@setup path / /connect
+	handle @setup {
+		request_body {
+			max_size 6144
+		}
+		reverse_proxy 127.0.0.1:8086
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
+}

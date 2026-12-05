@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect the Market API · NVDA</title>
+<style>
+  :root { color-scheme: light; font-family: "Trebuchet MS", sans-serif; color: #162923; background: #e5ebe4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: clamp(1.25rem, 6vw, 4rem); }
+  main { max-width: 50rem; margin: auto; padding-top: 4vh; }
+  h1, h2 { font-family: Georgia, serif; margin: 0; font-weight: normal; line-height: 1.12; }
+  h1 { font-size: clamp(2rem, 7vw, 4rem); }
+  h2 { font-size: clamp(1.6rem, 4vw, 2rem); padding-right: 2rem; }
+  p { line-height: 1.5; }
+  nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1.6rem; }
+  a { color: #164d42; text-underline-offset: .25em; }
+  dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.15rem, 5vw, 2rem); border: 1px solid #678477; border-top: 5px solid #197663; border-radius: .5rem; background: #fbfcf8; color: inherit; box-shadow: 0 18px 55px #0d251b3b; }
+  dialog::backdrop { background: #20372daf; }
+  label { display: block; font-weight: bold; margin: 1rem 0 .4rem; }
+  input { width: 100%; padding: .66rem .7rem; border-radius: .25rem; border: 1px solid #6a8175; background: #fff; color: #162923; font: inherit; }
+  input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #217762; outline-offset: 3px; }
+  button { cursor: pointer; border: 1px solid #164d42; background: #164d42; color: #fff; border-radius: .25rem; font: inherit; padding: .7rem 1rem; }
+  button:disabled { cursor: wait; opacity: .7; }
+  #close-dialog { position: absolute; right: .75rem; top: .65rem; background: transparent; border: 0; color: #164d42; font-size: 1.5rem; padding: .25rem .55rem; line-height: 1; }
+  details { margin: 1rem 0; }
+  summary { cursor: pointer; color: #164d42; }
+  small { display: block; margin-top: .45rem; color: #41554c; line-height: 1.4; }
+  [role=status]:empty { display: none; }
+  [role=status] { margin: .8rem 0 0; padding: .55rem .75rem; background: #e5eee5; }
+  [data-error=true] { background: #f9e6df; color: #6b251a; }
+</style>
+<main>
+  <h1>NVDA Market Intelligence</h1>
+  <p>23I-0815 · Rayyan Qamar Hashmi</p>
+  <button type="button" id="open-dialog">Connect Market API</button>
+  <nav aria-label="Deployment">
+    <a href="/docs">API documentation</a>
+    <a href="/agent/status">Agent status</a>
+    <a href="http://13.239.232.157:3000/d/nvda-operations">Grafana</a>
+  </nav>
+</main>
+<dialog id="connection" aria-labelledby="heading">
+  <button id="close-dialog" type="button" aria-label="Close">×</button>
+  <h2 id="heading">Connect Market API</h2>
+  <p>Paste the public HTTPS URL of the instructor’s replay API.</p>
+  <form id="connect" method="post" action="/connect" autocomplete="off">
+    <label for="url">Market API URL</label>
+    <input id="url" name="MARKET_API_URL" type="url" placeholder="https://market-api.example.edu" maxlength="1500" required autofocus>
+    <label for="key">Instructor setup key</label>
+    <input id="key" type="password" autocomplete="off" required maxlength="128">
+    <details id="credentials">
+      <summary>Replay token and session ID</summary>
+      <small>Fill these in when they have not already been set on the deployment.</small>
+      <label for="token">Market API token</label>
+      <input id="token" name="MARKET_API_TOKEN" type="password" autocomplete="off" maxlength="1500">
+      <label for="session">Session ID</label>
+      <input id="session" name="SESSION_ID" autocomplete="off" maxlength="1500">
+    </details>
+    <button id="submit" type="submit">Connect and start replay</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
+<script nonce="PAGE_NONCE">
+  const dialog = document.querySelector('#connection');
+  const form = document.querySelector('#connect');
+  const status = document.querySelector('#status');
+  const submit = document.querySelector('#submit');
+  const key = document.querySelector('#key');
+  document.querySelector('#open-dialog').onclick = () => dialog.showModal();
+  document.querySelector('#close-dialog').onclick = () => dialog.close();
+  dialog.showModal();
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (location.protocol !== 'https:') {
+      status.dataset.error = 'true';
+      status.textContent = 'Open the HTTPS deployment link to connect.';
+      return;
+    }
+    submit.disabled = true;
+    status.dataset.error = 'false';
+    status.textContent = 'Checking the session and starting the replay listener…';
+    try {
+      const response = await fetch('/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.value },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const result = await response.json();
+      status.textContent = result.message;
+      status.dataset.error = String(!response.ok);
+      if (response.ok) {
+        form.reset();
+      } else if (result.message.includes('replay token and session ID')) {
+        document.querySelector('#credentials').open = true;
+      }
+    } catch {
+      status.dataset.error = 'true';
+      status.textContent = 'Could not confirm the connection. Check Agent status before trying again.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+</script>
+</html>

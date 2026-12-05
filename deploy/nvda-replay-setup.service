@@ -1,0 +1,17 @@
+[Unit]
+Description=NVDA instructor replay setup
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/nvda/replay-setup/replay_setup.py
+EnvironmentFile=/opt/nvda/replay-setup/setup.env
+Restart=on-failure
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

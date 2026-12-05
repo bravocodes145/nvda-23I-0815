@@ -45,13 +45,19 @@ The packaged DVC remote provides both snapshots through Git over HTTPS. It requi
 
 ## Runtime credentials
 
+During the scheduled replay, open the [instructor setup window](https://13-239-232-157.sslip.io/). Paste the public HTTPS Market API URL and enter the privately shared instructor setup key. If the replay token and session ID are already configured, the URL is the only Market API value to enter. Otherwise, enter both under **Replay token and session ID**. The window verifies the NVDA session, then starts the frozen app with those settings. Use [Agent status](https://13-239-232-157.sslip.io/agent/status) to monitor the listener.
+
+The setup window accepts the instructor's base URL with or without a trailing `/v1`. AWS must be able to reach it over HTTPS. Once a replay is configured, connection changes require the deployment operator so the browser cannot interrupt an active session.
+
+To reproduce the setup service on the AWS host, configure `REPLAY_SETUP_ORIGIN` and the SHA-256 hash of a strong private access key as `REPLAY_SETUP_KEY_SHA256` in `/opt/nvda/replay-setup/setup.env` (mode `0600`). Then run `bash deploy/install-replay-setup.sh <operations-commit>` on the host. The installer reads the grading image from the existing deployment and publishes the window through Caddy on TCP 443.
+
 | Evaluator task | Access needed |
 |---|---|
 | Clone, pull DVC or GHCR, inspect code, run offline tests and training | Public repository and registry. No credentials required. |
 | Inspect live health, model readiness, metrics or Grafana dashboard | Public read-only endpoints. |
 | Inspect the actual Slack alert messages | Join the invited Slack workspace. The redacted alert records and screenshots are also in the repository. |
 | Repeat Slack delivery to a separate channel | Use your own approved Slack webhook in your local `.env`. |
-| Perform official replay | The instructor supplies `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` privately for the registered roll number. The operator configures the single designated replay instance after authorization. |
+| Perform official replay | Use the HTTPS setup window and the privately shared setup key. The instructor supplies `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` for the registered roll number. |
 
 `.env.example` contains only public defaults and placeholders. `.env` is ignored by Git and excluded from Docker build context. Put secrets directly in the local runtime environment or the designated host's restricted `.env` through its existing secure admin session. On the AWS host that file is mode `0600`. Only Alertmanager receives the Slack webhook and the app receives the replay token when configured. Keep credentials out of GitHub commits, issues, releases, comments, screenshots, logs and public Slack messages. Use `docker compose config --quiet` when validating a secret-bearing environment.
 
