@@ -51,6 +51,8 @@ The setup window accepts the instructor's base URL with or without a trailing `/
 
 The [practice window](https://13-239-232-157.sslip.io/demo/) uses a separate app, volume and [demo API](https://13-239-232-157.sslip.io/demo-market/v1/session). Use the demo setup key, token and session ID supplied privately by the operator. All demo submissions and receipts are labeled `DEMO_ONLY`. The instructor window supports any public HTTPS host implementing the course's four replay endpoints. A data-only quote provider needs an adapter that also implements the session and submission endpoints.
 
+The browser identifies the demo Market API URL and sends it to the practice deployment. **Verify connection** checks the credentials and session without starting replay.
+
 To reproduce the setup service on the AWS host, configure `REPLAY_SETUP_ORIGIN` and the SHA-256 hash of a strong private access key as `REPLAY_SETUP_KEY_SHA256` in `/opt/nvda/replay-setup/setup.env` (mode `0600`). Then run `bash deploy/install-replay-setup.sh <operations-commit>` on the host. The installer reads the grading image from the existing deployment and publishes the window through Caddy on TCP 443.
 
 | Evaluator task | Access needed |
@@ -64,6 +66,19 @@ To reproduce the setup service on the AWS host, configure `REPLAY_SETUP_ORIGIN` 
 `.env.example` contains only public defaults and placeholders. `.env` is ignored by Git and excluded from Docker build context. Put secrets directly in the local runtime environment or the designated host's restricted `.env` through its existing secure admin session. On the AWS host that file is mode `0600`. Only Alertmanager receives the Slack webhook and the app receives the replay token when configured. Keep credentials out of GitHub commits, issues, releases, comments, screenshots, logs and public Slack messages. Use `docker compose config --quiet` when validating a secret-bearing environment.
 
 For live replay, preserve the submitted policy and inject only the instructor-issued configuration at runtime. The AWS operator uses Systems Manager and keeps MLflow, Prometheus and Alertmanager bound to loopback. Instructors can reproduce those tools on their own machine and inspect the exported artifacts without cloud administration access.
+
+### Connect from the command line
+
+Run from the repository with Python 3.10 or newer. The CLI needs no dependencies or AWS access and prompts for the setup key and Market API token without echoing them.
+
+```sh
+python scripts/connect_replay.py --check
+python scripts/connect_replay.py
+```
+
+The first command verifies the setup during the authorized window. The second saves the connection and starts the listener. To supply the endpoint and session directly, pass `--market-api-url` and `--session-id`. Keep keys out of command arguments. If you use a standalone download of [connect_replay.py](scripts/connect_replay.py), run it as `python connect_replay.py`.
+
+For a non-grading check, run `python scripts/connect_replay.py --practice --check` and use the practice key and token.
 
 ## Release identity
 

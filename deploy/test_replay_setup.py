@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from deploy import replay_setup as setup
+from scripts import connect_replay as cli
 
 
 @pytest.mark.parametrize("url", ["http://example.test", "https://127.0.0.1", "https://example.test?q=1"])
@@ -28,8 +29,8 @@ def test_demo_market_cannot_be_used_by_grading_window(monkeypatch):
         setup.check_session("https://other.example.test", "token", "session")
 
 
-@pytest.mark.parametrize("restart_fails", [False, True])
-def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkeypatch, restart_fails):
+@pytest.mark.parametrize("action", ["check", "activate", "rollback"])
+def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkeypatch, action):
     root = tmp_path / "repo"
     root.mkdir()
     env = root / ".env"
@@ -57,12 +58,15 @@ def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkey
         if command[2] == "up":
             assert command[-1] == "app"
             restart_attempts.append(env.read_text())
-            if restart_fails and len(restart_attempts) == 1:
+            if action == "rollback" and len(restart_attempts) == 1:
                 raise subprocess.CalledProcessError(1, command)
         return SimpleNamespace(stdout=b"")
 
     monkeypatch.setattr(setup.subprocess, "run", compose)
-    if restart_fails:
+    if action == "check":
+        setup.activate({"MARKET_API_URL": expected[0]}, check_only=True)
+        assert env.read_bytes() == original and not restart_attempts
+    elif action == "rollback":
         with pytest.raises(setup.SetupError, match="offline configuration was restored"):
             setup.activate({"MARKET_API_URL": expected[0]})
         assert env.read_bytes() == original and len(restart_attempts) == 2
@@ -80,7 +84,7 @@ def test_setup_requires_instructor_key_and_same_origin(monkeypatch):
     monkeypatch.setenv("REPLAY_SETUP_ORIGIN", origin)
     monkeypatch.setenv("REPLAY_SETUP_KEY_SHA256", hashlib.sha256(key.encode()).hexdigest())
     calls = []
-    monkeypatch.setattr(setup, "activate", calls.append)
+    monkeypatch.setattr(setup, "activate", lambda fields, check: calls.append((fields, check)))
     server = setup.ThreadingHTTPServer(("127.0.0.1", 0), setup.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -90,9 +94,11 @@ def test_setup_requires_instructor_key_and_same_origin(monkeypatch):
             assert "Connect Market API" in page.read().decode()
             assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
         body = {"MARKET_API_URL": "https://api.example.test"}
-        for sent_key, sent_origin, expected in (("wrong", origin, 403), (key, "https://other.test", 403),
-                                                (key, origin, 200)):
-            request = Request(base + "/connect", data=json.dumps(body).encode(), headers={
+        for sent_key, sent_origin, check, expected in (("wrong", origin, False, 403),
+                                                       (key, "https://other.test", False, 403),
+                                                       (" " + key + " ", origin, True, 200),
+                                                       (key, origin, False, 200)):
+            request = Request(base + "/connect", data=json.dumps({**body, "check_only": check}).encode(), headers={
                 "Content-Type": "application/json", "Origin": sent_origin, "Authorization": "Bearer " + sent_key,
             })
             try:
@@ -100,11 +106,38 @@ def test_setup_requires_instructor_key_and_same_origin(monkeypatch):
                     assert response.status == expected
             except HTTPError as exc:
                 assert exc.code == expected
-        assert calls == [body]
+        assert calls == [(body, True), (body, False)]
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+@pytest.mark.parametrize("practice", [False, True])
+def test_cli_routes_to_requested_deployment(monkeypatch, practice):
+    requests = []
+
+    class Connection:
+        def __init__(self, host, timeout):
+            assert host == cli.HOST
+
+        def request(self, method, path, data, headers):
+            requests.append((method, path, json.loads(data), headers))
+
+        def getresponse(self):
+            return SimpleNamespace(status=200, read=lambda size: b'{"message":"verified"}')
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cli.http.client, "HTTPSConnection", Connection)
+    assert cli.submit(practice, True, "https://market.example.test", "session", "key", "token") == (200, "verified")
+    method, path, fields, headers = requests[0]
+    assert (method, path) == ("POST", "/demo/connect" if practice else "/connect")
+    assert fields["MARKET_API_TOKEN"] == "token"
+    assert fields["check_only"] is True
+    assert headers == {"Content-Type": "application/json", "Origin": cli.ORIGIN,
+                       "Authorization": "Bearer key"}
 
 
 def test_check_session_validates_reply_over_pinned_ip(monkeypatch):

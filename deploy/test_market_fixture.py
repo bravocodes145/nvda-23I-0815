@@ -18,16 +18,21 @@ def test_demo_market_auth_isolation_and_idempotence(tmp_path):
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
 
-    def call(path, token=tokens[0], data=None):
+    def call(path, token=tokens[0], data=None, preflight=False):
         body = json.dumps(data).encode() if data else None
+        headers = {"Authorization": "Bearer " + token}
+        if preflight:
+            headers["X-Replay-Preflight"] = "1"
         try:
-            with urlopen(Request(url + path, data=body, headers={"Authorization": "Bearer " + token})) as response:
+            with urlopen(Request(url + path, data=body, headers=headers)) as response:
                 return response.status, json.load(response)
         except HTTPError as exc:
             return exc.code, json.load(exc)
 
     try:
         assert call("/v1/session", "invalid")[0] == 401
+        assert call("/v1/session", preflight=True)[0] == 200
+        assert not server.sessions["first"]["deadlines"]
         status, session = call("/v1/session")
         assert status == 200 and session["session_id"] == "first" and session["phase"] == "OPEN"
         status, snapshot = call("/v1/bars?limit=42")

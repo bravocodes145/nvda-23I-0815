@@ -60,7 +60,10 @@ def check_session(base, token, session):
         try:
             with socket.create_connection((address, url.port or 443), timeout=5) as raw:
                 conn.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=url.hostname)
-                conn.request("GET", path + "/v1/session", headers={"Authorization": "Bearer " + token})
+                headers = {"Authorization": "Bearer " + token}
+                if demo:
+                    headers["X-Replay-Preflight"] = "1"
+                conn.request("GET", path + "/v1/session", headers=headers)
                 response = conn.getresponse()
                 if response.status != 200:
                     raise SetupError(f"Market API rejected the session check (HTTP {response.status}).")
@@ -88,7 +91,7 @@ def replace_env(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def activate(fields):
+def activate(fields, check_only=False):
     env_path = ROOT / ".env"
     original = env_path.read_bytes()
     image = (ROOT.parent / "deployed-sha").read_text().strip()
@@ -111,6 +114,8 @@ def activate(fields):
     if any(not re.fullmatch(r"[\x21-\x7e]{1,1500}", val) or "'" in val or "\\" in val for val in values.values()):
         raise SetupError("Connection values contain unsupported characters.")
     values["MARKET_API_URL"] = check_session(*(values[key] for key in CONFIG))
+    if check_only:
+        return
     values["DATA_MODE"] = "replay"
     names = re.compile(r"^\s*(?:export\s+)?(" + "|".join(values) + r")\s*=")
     lines = [line for line in original.decode("utf-8").splitlines() if not names.match(line)]
@@ -154,17 +159,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, "Page not found.")
         nonce = secrets.token_urlsafe(24)
         page = Path(__file__).with_name("replay_setup.html").read_text(encoding="utf-8")
-        if os.getenv("REPLAY_SETUP_DEMO_URL"):
+        demo = os.getenv("REPLAY_SETUP_DEMO_URL")
+        scope = "Practice deployment · Demo receipts only" if demo else "Instructor deployment · Graded replay"
+        if demo:
             page = page.replace("23I-0815 · Rayyan Qamar Hashmi", "Practice deployment · Demo receipts only")
-        self.reply(200, page.replace("PAGE_NONCE", nonce), "text/html; charset=utf-8", nonce)
+        page = page.replace("PAGE_SCOPE", scope).replace("PAGE_NONCE", nonce)
+        self.reply(200, page, "text/html; charset=utf-8", nonce)
 
     def do_POST(self):
         if self.path != "/connect":
             return self.reply(404, "Page not found.")
-        auth = self.headers.get("Authorization", "").removeprefix("Bearer ")
-        if (self.headers.get("Origin") != os.environ["REPLAY_SETUP_ORIGIN"]
-                or not hmac.compare_digest(hashlib.sha256(auth.encode()).hexdigest(), os.environ["REPLAY_SETUP_KEY_SHA256"])):
-            return self.reply(403, "Instructor access key required.")
+        if self.headers.get("Origin") != os.environ["REPLAY_SETUP_ORIGIN"]:
+            return self.reply(403, "Use the public HTTPS setup link or the replay CLI.")
+        header = self.headers.get("Authorization", "")
+        key = header.removeprefix("Bearer ").strip()
+        if not header.startswith("Bearer ") or not hmac.compare_digest(
+            hashlib.sha256(key.encode()).hexdigest(), os.environ["REPLAY_SETUP_KEY_SHA256"]
+        ):
+            message = ("Use the practice setup key in this window. The Market API token goes in its own field."
+                       if os.getenv("REPLAY_SETUP_DEMO_URL")
+                       else "Use the instructor setup key here. Demo keys work in the Practice window.")
+            return self.reply(403, message)
         if not LOCK.acquire(blocking=False):
             return self.reply(409, "A connection is already being configured.")
         try:
@@ -172,9 +187,12 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 6144 or self.headers.get_content_type() != "application/json":
                 return self.reply(400, "Invalid setup request.")
             fields = json.loads(self.rfile.read(length))
-            if not isinstance(fields, dict) or any(key not in CONFIG or not isinstance(val, str) for key, val in fields.items()):
+            if not isinstance(fields, dict):
                 return self.reply(400, "Invalid setup fields.")
-            activate(fields)
+            check_only = fields.pop("check_only", False)
+            if not isinstance(check_only, bool) or any(key not in CONFIG or not isinstance(val, str) for key, val in fields.items()):
+                return self.reply(400, "Invalid setup fields.")
+            activate(fields, check_only)
         except SetupError as exc:
             return self.reply(422, str(exc))
         except (ValueError, UnicodeError):
@@ -183,7 +201,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, "Setup could not finish. Contact the deployment operator.")
         finally:
             LOCK.release()
-        self.reply(200, "Replay connected. The app is polling the instructor's Market API.")
+        if check_only:
+            return self.reply(200, "Connection verified. Replay remains in its current mode.")
+        self.reply(200, "Replay connected. The app is polling the Market API.")
 
 
 if __name__ == "__main__":

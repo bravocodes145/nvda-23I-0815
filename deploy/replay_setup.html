@@ -12,6 +12,7 @@
   h1 { font-size: clamp(2rem, 7vw, 4rem); }
   h2 { font-size: clamp(1.6rem, 4vw, 2rem); padding-right: 2rem; }
   p { line-height: 1.5; }
+  .scope { margin: .4rem 0 0; color: #41554c; font-size: .9rem; }
   nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1.6rem; }
   a { color: #164d42; text-underline-offset: .25em; }
   dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.15rem, 5vw, 2rem); border: 1px solid #678477; border-top: 5px solid #197663; border-radius: .5rem; background: #fbfcf8; color: inherit; box-shadow: 0 18px 55px #0d251b3b; }
@@ -25,6 +26,8 @@
   details { margin: 1rem 0; }
   summary { cursor: pointer; color: #164d42; }
   small { display: block; margin-top: .45rem; color: #41554c; line-height: 1.4; }
+  .actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+  .actions button + button { color: #164d42; background: #fff; }
   [role=status]:empty { display: none; }
   [role=status] { margin: .8rem 0 0; padding: .55rem .75rem; background: #e5eee5; }
   [data-error=true] { background: #f9e6df; color: #6b251a; }
@@ -42,6 +45,7 @@
 <dialog id="connection" aria-labelledby="heading">
   <button id="close-dialog" type="button" aria-label="Close">×</button>
   <h2 id="heading">Connect Market API</h2>
+  <p id="scope" class="scope">PAGE_SCOPE</p>
   <p>Paste the public HTTPS URL of the instructor’s replay API.</p>
   <form id="connect" method="post" action="connect" autocomplete="off">
     <label for="url">Market API URL</label>
@@ -56,16 +60,30 @@
       <label for="session">Session ID</label>
       <input id="session" name="SESSION_ID" autocomplete="off" maxlength="1500">
     </details>
-    <button id="submit" type="submit">Connect and start replay</button>
+    <div class="actions">
+      <button type="submit" value="activate">Connect and start replay</button>
+      <button type="submit" value="check">Verify connection</button>
+    </div>
     <p id="status" role="status" aria-live="polite"></p>
+    <small><a href="/demo/">Open practice window</a> · <a href="https://github.com/bravocodes145/nvda-23I-0815/blob/main/EVALUATOR.md#connect-from-the-command-line">CLI setup</a></small>
   </form>
 </dialog>
 <script nonce="PAGE_NONCE">
   const dialog = document.querySelector('#connection');
   const form = document.querySelector('#connect');
   const status = document.querySelector('#status');
-  const submit = document.querySelector('#submit');
+  const buttons = form.querySelectorAll('button[type=submit]');
   const key = document.querySelector('#key');
+  const scope = document.querySelector('#scope');
+  const url = document.querySelector('#url');
+  const credentials = document.querySelector('#credentials');
+  const practice = location.pathname.startsWith('/demo/');
+  const demoUrl = location.origin + '/demo-market';
+  if (practice) {
+    url.value = demoUrl;
+    document.querySelector('#session').value = 'nvda-demo';
+    credentials.open = true;
+  }
   document.querySelector('#open-dialog').onclick = () => dialog.showModal();
   document.querySelector('#close-dialog').onclick = () => dialog.close();
   dialog.showModal();
@@ -76,28 +94,34 @@
       status.textContent = 'Open the HTTPS deployment link to connect.';
       return;
     }
-    submit.disabled = true;
+    const check = event.submitter?.value === 'check';
+    const usePractice = practice || url.value.trim().replace(/\/+$/, '').replace(/\/v1$/, '') === demoUrl;
+    if (usePractice) scope.textContent = 'Practice deployment · Demo receipts only';
+    for (const button of buttons) button.disabled = true;
     status.dataset.error = 'false';
-    status.textContent = 'Checking the session and starting the replay listener…';
+    status.textContent = check ? 'Verifying the connection…' : 'Checking the session and starting the replay listener…';
     try {
-      const response = await fetch('connect', {
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.value.trim() };
+      const fields = Object.fromEntries(new FormData(form));
+      if (check) fields.check_only = true;
+      const response = await fetch(usePractice ? '/demo/connect' : '/connect', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.value },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        headers,
+        body: JSON.stringify(fields),
       });
       const result = await response.json();
       status.textContent = result.message;
       status.dataset.error = String(!response.ok);
-      if (response.ok) {
+      if (response.ok && !check) {
         form.reset();
       } else if (result.message.includes('replay token and session ID')) {
-        document.querySelector('#credentials').open = true;
+        credentials.open = true;
       }
     } catch {
       status.dataset.error = 'true';
       status.textContent = 'Could not confirm the connection. Check Agent status before trying again.';
     } finally {
-      submit.disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
   });
 </script>

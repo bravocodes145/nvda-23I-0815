@@ -102,13 +102,16 @@ class Handler(BaseHTTPRequestHandler):
                                         "last_receipt": next(reversed(state["predictions"].values()), {}).get("receipt"),
                                         "finished": not opened})
             if url.path == "/v1/session":
-                if opened and event_id not in state["deadlines"]:
-                    state["deadlines"][event_id] = (clock() + timedelta(hours=2)).isoformat()
+                deadline = state["deadlines"].get(event_id)
+                if opened and not deadline:
+                    deadline = (clock() + timedelta(hours=2)).isoformat()
+                if opened and event_id not in state["deadlines"] and self.headers.get("X-Replay-Preflight") != "1":
+                    state["deadlines"][event_id] = deadline
                     self.server.save()
                 return self.reply(200, {"session_id": session, "symbol": "NVDA", "mode": "REPLAY",
                                         "phase": "OPEN" if opened else "FINISHED", "as_of": as_of,
                                         "next_session": self.server.bars[len(rows)]["date"] if opened else None,
-                                        "event_id": event_id, "deadline_utc": state["deadlines"].get(event_id),
+                                        "event_id": event_id, "deadline_utc": deadline,
                                         "poll_seconds": 1, "evidence_deadline_utc": (clock() + timedelta(minutes=30)).isoformat()})
             if url.path == "/v1/bars":
                 try:
