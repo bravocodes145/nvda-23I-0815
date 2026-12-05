@@ -1,0 +1,330 @@
+{
+  "timestamp_utc": "2026-12-05T06:57:19.814439+00:00",
+  "scope": "Offline Kubernetes laboratory run",
+  "context": "kind-nvda-audit-bonus",
+  "namespace": "nvda-23i-0815-demo",
+  "scale": {
+    "initial": [
+      {
+        "pod": "nvda-785cc7f484-fhv79",
+        "uid": "44e1ea37-ef71-4181-b422-25da51e653da",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      }
+    ],
+    "expanded": [
+      {
+        "pod": "nvda-785cc7f484-4bfsp",
+        "uid": "203cd4ad-7098-4684-8868-30f58559dac4",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      },
+      {
+        "pod": "nvda-785cc7f484-fhv79",
+        "uid": "44e1ea37-ef71-4181-b422-25da51e653da",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      },
+      {
+        "pod": "nvda-785cc7f484-xcgv7",
+        "uid": "c4376cce-008b-41b0-acbf-21702a2d7c34",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      }
+    ],
+    "pod_replacement": [
+      {
+        "pod": "nvda-785cc7f484-7jj9c",
+        "uid": "795146c5-db60-4ae3-8ae3-4cc6d8c3dfab",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      },
+      {
+        "pod": "nvda-785cc7f484-fhv79",
+        "uid": "44e1ea37-ef71-4181-b422-25da51e653da",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      },
+      {
+        "pod": "nvda-785cc7f484-xcgv7",
+        "uid": "c4376cce-008b-41b0-acbf-21702a2d7c34",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      }
+    ],
+    "final": [
+      {
+        "pod": "nvda-785cc7f484-xcgv7",
+        "uid": "c4376cce-008b-41b0-acbf-21702a2d7c34",
+        "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+        "restart_count": 0,
+        "checks": {
+          "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+          "127.0.0.1/health": {
+            "status": "ok",
+            "roll_no": "23I-0815"
+          },
+          "127.0.0.1/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          },
+          "127.0.0.1/agent/status": {
+            "roll_no": "23I-0815",
+            "last_event_id": null,
+            "state": "OFFLINE",
+            "last_action": null,
+            "model_version": "nvda-707f20b8c975",
+            "drift_detected": false,
+            "last_receipt_id": null
+          },
+          "nvda/ready": {
+            "ready": true,
+            "model_version": "nvda-707f20b8c975"
+          }
+        }
+      }
+    ]
+  },
+  "probe_recovery": {
+    "paused_pod": "nvda-785cc7f484-4bfsp",
+    "ready_service_pods_during_failure": [
+      "nvda-785cc7f484-fhv79",
+      "nvda-785cc7f484-xcgv7"
+    ],
+    "healthy_peer": {
+      "pod": "nvda-785cc7f484-fhv79",
+      "uid": "44e1ea37-ef71-4181-b422-25da51e653da",
+      "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+      "restart_count": 0,
+      "checks": {
+        "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+        "127.0.0.1/health": {
+          "status": "ok",
+          "roll_no": "23I-0815"
+        },
+        "127.0.0.1/ready": {
+          "ready": true,
+          "model_version": "nvda-707f20b8c975"
+        },
+        "127.0.0.1/agent/status": {
+          "roll_no": "23I-0815",
+          "last_event_id": null,
+          "state": "OFFLINE",
+          "last_action": null,
+          "model_version": "nvda-707f20b8c975",
+          "drift_detected": false,
+          "last_receipt_id": null
+        },
+        "nvda/ready": {
+          "ready": true,
+          "model_version": "nvda-707f20b8c975"
+        }
+      }
+    },
+    "recovered_pod": {
+      "pod": "nvda-785cc7f484-4bfsp",
+      "uid": "203cd4ad-7098-4684-8868-30f58559dac4",
+      "image": "ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193",
+      "restart_count": 1,
+      "checks": {
+        "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+        "127.0.0.1/health": {
+          "status": "ok",
+          "roll_no": "23I-0815"
+        },
+        "127.0.0.1/ready": {
+          "ready": true,
+          "model_version": "nvda-707f20b8c975"
+        },
+        "127.0.0.1/agent/status": {
+          "roll_no": "23I-0815",
+          "last_event_id": null,
+          "state": "OFFLINE",
+          "last_action": null,
+          "model_version": "nvda-707f20b8c975",
+          "drift_detected": false,
+          "last_receipt_id": null
+        },
+        "nvda/ready": {
+          "ready": true,
+          "model_version": "nvda-707f20b8c975"
+        }
+      }
+    },
+    "probe_failures": [
+      "Startup probe failed: Get \"http://10.244.0.7:8000/health\": dial tcp 10.244.0.7:8000: connect: connection refused",
+      "Liveness probe failed: Get \"http://10.244.0.7:8000/health\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+      "Readiness probe failed: Get \"http://10.244.0.7:8000/ready\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+      "Readiness probe failed: Get \"http://10.244.0.7:8000/ready\": read tcp 10.244.0.1:48832->10.244.0.7:8000: read: connection reset by peer",
+      "Readiness probe failed: Get \"http://10.244.0.7:8000/ready\": dial tcp 10.244.0.7:8000: connect: connection refused"
+    ]
+  }
+}
