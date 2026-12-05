@@ -4,6 +4,8 @@
 
 An unattended daily NVDA direction service: causal supervised probabilities, durable replay submissions, delayed-outcome monitoring, drift-triggered retraining and gated model promotion.
 
+AWS deployment: [API health](http://13.239.232.157:8000/health), [API documentation](http://13.239.232.157:8000/docs), [live Grafana dashboard](http://13.239.232.157:3000/d/nvda-operations). Host details and minimum retention date are in `deploy/host.json`.
+
 ## Run from a fresh clone
 
 Requires Git, Docker Compose and Python 3.13 for DVC retrieval. No instructor credentials are required in offline mode.
@@ -93,7 +95,7 @@ Named volumes retain application evidence, MLflow database/artifacts, Prometheus
 
 The provisioned dashboard covers accepted decisions, validation failures, drift, coverage, latency, submission failures, matured Brier, retraining outcomes, model availability and the evidence backlog. Required metric names are exposed before any event. Counters for accepted decisions, validation/submission failures and retraining outcomes are restored from durable application state.
 
-Alerts cover bad data, drift/bias, submission failures, missing model and API downtime. Save `SLACK_WEBHOOK_URL` privately in `.env`, then `docker compose up -d --force-recreate alertmanager`. The webhook is written into a private container file for Alertmanager's `api_url_file`; it is never part of source or dashboard configuration. With no webhook the receiver is explicitly pending. Real Slack delivery evidence must be recorded after an approved destination is supplied.
+Alerts cover bad data, drift/bias, submission failures, missing model and API downtime. Save `SLACK_WEBHOOK_URL` privately in `.env`, then `docker compose up -d --force-recreate alertmanager`. The webhook is written into a private container file for Alertmanager's `api_url_file`; it is never part of source or dashboard configuration. With no webhook the receiver is explicitly pending. Actual authorized Slack delivery passed on 2026-12-05: one successful Slack notification, zero notification failures. Redacted evidence is in `evidence/slack-delivery.json`.
 
 Read-only operational verification: `python scripts/verify.py`. Save redacted evidence of actual Slack delivery; a local test receipt does not establish Slack or instructor acceptance.
 
@@ -109,6 +111,6 @@ GitHub Actions runs tests, restores DVC data, validates Compose, builds and publ
 
 ## Remaining instructor inputs and limitations
 
-The individualized exercise remains pending in `challenge.md`. Real Slack delivery needs the approved webhook. Live replay and instructor evidence receipts need the later URL, token and session. Private replay outcomes and forecasting marks cannot be promised. The service expresses uncertainty and may abstain on unsafe data; it is not an investment recommendation and offers no guaranteed returns.
+The individualized exercise remains pending in `challenge.md`. Live replay and instructor evidence receipts need the later URL, token and session. Private replay outcomes and forecasting marks cannot be promised. The service expresses uncertainty and may abstain on unsafe data; it is not an investment recommendation and offers no guaranteed returns.
 
-The deployment uses one host and one replay worker. It has persistent recovery but no multi-host high availability. Hosting will be kept running for at least seven days; future availability is verified over time, not proven by a startup check. Optional Kubernetes/scaling bonus evidence is separate from the required Compose deployment.
+The deployment uses one host and one replay worker. It has persistent recovery but no multi-host high availability. Keep it running through at least 2026-12-12 11:30 PKT (06:30 UTC). A systemd timer records health/readiness every five minutes to `/opt/nvda/uptime.jsonl`; Docker restart policies restore the stack after reboot. At the verified rate, compute is about USD 20.11/week plus storage and public IPv4, covered by the authorized credit while it remains available. Future availability is verified over time, not proven by a startup check. Optional Kubernetes/scaling bonus evidence is separate from the required Compose deployment.

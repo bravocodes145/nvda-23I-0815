@@ -1,0 +1,7 @@
+[Unit]
+Description=NVDA weekly hosting readiness evidence
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/nvda/repo/deploy/uptime.py /opt/nvda/uptime.jsonl
