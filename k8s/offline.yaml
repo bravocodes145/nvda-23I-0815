@@ -31,6 +31,15 @@ spec:
       containers:
         - name: api
           image: ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193
+          # The demo can pause the server child to test both probes and their recovery.
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              uvicorn src.api:app --host 0.0.0.0 --port 8000 &
+              server=$!
+              echo "$server" > /tmp/nvda-server.pid
+              trap 'kill -TERM "$server"; wait "$server"' TERM INT
+              wait "$server"
           env:
             - name: ROLL_NO
               value: "23I-0815"

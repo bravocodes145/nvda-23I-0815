@@ -90,7 +90,8 @@ print(json.dumps(checks))
         name = scaled[0]["pod"]
         healthy_peer = scaled[1]["pod"]
         print("Pausing one demo API process to exercise probes", flush=True)
-        kube("exec", name, "--", "python", "-c", "import os, signal; os.kill(1, signal.SIGSTOP)")
+        server_pid = "int(open('/tmp/nvda-server.pid').read())"
+        kube("exec", name, "--", "python", "-c", f"import os, signal; os.kill({server_pid}, signal.SIGSTOP)")
         try:
             degraded = wait_for(lambda: (ready if name not in (ready := routed_pods()) and len(ready) == 2
                                          else None), "service exclusion during failed readiness", timeout=45)
@@ -103,7 +104,7 @@ print(json.dumps(checks))
             revived = probe(next(pod for pod in recovered if pod["metadata"]["name"] == name))
         finally:
             subprocess.run([*command, "exec", name, "--", "python", "-c",
-                            "import os, signal; os.kill(1, signal.SIGCONT)"],
+                            f"import os, signal; os.kill({server_pid}, signal.SIGCONT)"],
                            capture_output=True, timeout=10, check=False)
         events = get("events", "--field-selector", f"involvedObject.uid={scaled[0]['uid']}")["items"]
         failures = [event["message"] for event in events if event["reason"] == "Unhealthy"]
