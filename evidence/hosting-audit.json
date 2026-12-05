@@ -1,0 +1,56 @@
+{
+  "captured_at_utc": "2026-12-05T07:09:42.447412+00:00",
+  "runtime_commit": "c4c309c12ec49a4e645eacde940e360395d89645",
+  "health": {
+    "status": "ok",
+    "roll_no": "23I-0815"
+  },
+  "ready": {
+    "ready": true,
+    "model_version": "nvda-707f20b8c975"
+  },
+  "agent": {
+    "roll_no": "23I-0815",
+    "last_event_id": null,
+    "state": "OFFLINE",
+    "last_action": "PROMOTE",
+    "model_version": "nvda-707f20b8c975",
+    "drift_detected": false,
+    "last_receipt_id": null
+  },
+  "uptime_timer": "active",
+  "readiness_samples": 10,
+  "healthy_samples": 10,
+  "first_sample_utc": "2026-12-05T06:26:54.545191+00:00",
+  "latest_sample_utc": "2026-12-05T07:07:06.892342+00:00",
+  "mlflow_health": 200,
+  "prometheus_nvda_scrape": [
+    "up"
+  ],
+  "credential_boundaries": {
+    "host_env_mode": "0o600",
+    "slack_webhook_configured": true,
+    "slack_webhook_absent_from_app_container": true,
+    "market_token_absent_from_alertmanager": true
+  },
+  "retention": {
+    "hold_until_utc": "2026-12-20T00:00:00Z",
+    "hold_until_pkt": "2026-12-20T05:00:00+05:00",
+    "protection_enabled": true,
+    "instance_and_volume_tags_verified": true,
+    "automatic_shutdown": false,
+    "default_auto_recovery": "default"
+  },
+  "instance_health": {
+    "state": "running",
+    "system": "ok",
+    "instance": "ok",
+    "attached_volume": "ok"
+  },
+  "budget": {
+    "reported_credit_usd": 99.999979,
+    "plan_status": "ACTIVE",
+    "compute_hourly_usd": 0.1197,
+    "compute_for_360_hours_usd": 43.09
+  }
+}

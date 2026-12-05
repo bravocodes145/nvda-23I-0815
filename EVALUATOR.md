@@ -1,0 +1,65 @@
+# Evaluator quickstart
+
+**Rayyan Qamar Hashmi · 23I-0815**
+
+The public repository includes source, tests, both DVC snapshots, real MLflow run exports and the frozen model. [API readiness](http://13.239.232.157:8000/ready) and [Grafana](http://13.239.232.157:3000/d/nvda-operations) are available for inspection. [Screenshots and underlying records](evidence/README.md) are grouped by requirement.
+
+## Boot the published image offline
+
+Use a clean checkout with Docker and Compose. The published image already contains the two datasets and the verified model. From a shell:
+
+```sh
+git clone https://github.com/bravocodes145/nvda-23I-0815.git
+cd nvda-23I-0815
+cp .env.example .env
+chmod 600 .env
+```
+
+Set a unique local `GRAFANA_ADMIN_PASSWORD` in `.env`. Add `IMAGE_TAG=sha-c4c309c12ec49a4e645eacde940e360395d89645` to select the exact hosted runtime image. Keep `DATA_MODE=offline` and leave the replay and Slack values blank. Then run:
+
+```sh
+docker compose config --quiet
+docker compose pull
+docker compose up --no-build -d --wait
+docker compose exec app python -m pytest -q
+docker compose exec app python -m src.cli train
+```
+
+PowerShell uses `Copy-Item .env.example .env`. Restrict `.env` to your user on Windows. Use `http://localhost:8000/docs` for the API, `:3000/d/nvda-operations` for Grafana and `:5000` for MLflow. The latest prediction endpoint returns 404 until the first replay attempt. `docker compose down` retains volumes and their evidence. See the [clean evaluator run](evidence/evaluator-clean-run.txt) for the actual command results.
+
+MLflow may warn about the missing Git executable inside the trained image. The command still logs the run and model artifact. The deployment commit and the original training lineage are recorded separately.
+
+## Reproduce DVC and the model audit
+
+In the same clone using Python 3.13:
+
+```sh
+python -m pip install -r requirements.txt
+python -m dvc pull
+python -m dvc status
+python -m scripts.audit_model --output model-audit.json
+IMAGE_TAG=local docker compose up --build -d
+```
+
+The packaged DVC remote provides both snapshots through Git over HTTPS. It requires no cloud credentials. The audit checks snapshot hashes, both seeded MLflow runs, the serving artifact and chronological probabilities. `python -m scripts.replay_demo` exercises the four-event HTTP fixture. `python -m pytest -q tests/test_restart_http.py` exercises actual process kills and idempotent recovery. On PowerShell, use `$env:IMAGE_TAG='local'` before rebuilding from source.
+
+## Runtime credentials
+
+| Evaluator task | Access needed |
+|---|---|
+| Clone, pull DVC or GHCR, inspect code, run offline tests and training | Public repository and registry. No credentials required. |
+| Inspect live health, model readiness, metrics or Grafana dashboard | Public read-only endpoints. |
+| Inspect the actual Slack alert messages | Join the invited Slack workspace. The redacted alert records and screenshots are also in the repository. |
+| Repeat Slack delivery to a separate channel | Use your own approved Slack webhook in your local `.env`. |
+| Perform official replay | The instructor supplies `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` privately for the registered roll number. The operator configures the single designated replay instance after authorization. |
+
+`.env.example` contains only public defaults and placeholders. `.env` is ignored by Git and excluded from Docker build context. Put secrets directly in the local runtime environment or the designated host's restricted `.env` through its existing secure admin session. On the AWS host that file is mode `0600`. Only Alertmanager receives the Slack webhook and the app receives the replay token when configured. Keep credentials out of GitHub commits, issues, releases, comments, screenshots, logs and public Slack messages. Use `docker compose config --quiet` when validating a secret-bearing environment.
+
+For live replay, preserve the submitted policy and inject only the instructor-issued configuration at runtime. The AWS operator uses Systems Manager and keeps MLflow, Prometheus and Alertmanager bound to loopback. Instructors can reproduce those tools on their own machine and inspect the exported artifacts without cloud administration access.
+
+## Release identity
+
+- Running source and image tag `c4c309c12ec49a4e645eacde940e360395d89645`.
+- Image digest `ghcr.io/bravocodes145/nvda-23i-0815@sha256:131811a09c36c4ddd3dac38c777a282925dfe30d0410533e800a6bd741ae834c`.
+- Serving artifact `nvda-707f20b8c975`. SHA-256 and tracking lineage are in [the model manifest](evidence/model_manifest.json).
+- [Successful release workflow](https://github.com/bravocodes145/nvda-23I-0815/actions/runs/47491685579). The submission commit adds evaluator documentation and evidence to this runtime.

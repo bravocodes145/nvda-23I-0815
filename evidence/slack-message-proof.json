@@ -1,0 +1,27 @@
+{
+  "scope": "Read-only excerpts of actual Alertmanager messages during the isolated monitoring drill",
+  "source_channel": "https://mlopsactivity-vch9022.slack.com/archives/C0CPKDRLQ2V",
+  "alerts": [
+    {
+      "sender": "Alertmanager",
+      "time_pkt": "2026-12-05 11:50:09 PKT",
+      "slack_message_ts": "1796453409.301389",
+      "alert": "NVDADataQualityFailure",
+      "text": "NVDA input failed validation; agent abstains and preserves snapshot"
+    },
+    {
+      "sender": "Alertmanager",
+      "time_pkt": "2026-12-05 11:50:39 PKT",
+      "slack_message_ts": "1796453439.293479",
+      "alert": "NVDADriftDetected",
+      "text": "NVDA drift or matured performance bias triggered automatic retraining"
+    },
+    {
+      "sender": "Alertmanager",
+      "time_pkt": "2026-12-05 11:50:39 PKT",
+      "slack_message_ts": "1796453439.295789",
+      "alert": "NVDADataQualityFailure",
+      "text": "NVDA input failed validation; agent abstains and preserves snapshot"
+    }
+  ]
+}

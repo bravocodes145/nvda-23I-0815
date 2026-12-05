@@ -6,6 +6,8 @@ An unattended daily NVDA direction service: causal supervised probabilities, dur
 
 AWS deployment: [API health](http://13.239.232.157:8000/health), [API documentation](http://13.239.232.157:8000/docs), [live Grafana dashboard](http://13.239.232.157:3000/d/nvda-operations). Host details and minimum retention date are in `deploy/host.json`.
 
+Start with the [evaluator quickstart](EVALUATOR.md) for credential-free reproduction and the [screenshot index](evidence/README.md) for each tested requirement. The operational image and serving model are pinned in the evaluator guide.
+
 ## Run from a fresh clone
 
 Requires Git, Docker Compose and Python 3.13 for DVC retrieval. No instructor credentials are required in offline mode.
@@ -126,7 +128,7 @@ GitHub Actions runs tests, restores DVC data, validates Compose, builds and publ
 
 The individualized exercise remains pending in `challenge.md`. Live replay and instructor evidence receipts need the later URL, token and session. Private replay outcomes and forecasting marks cannot be promised. The service expresses uncertainty and may abstain on unsafe data; it is not an investment recommendation and offers no guaranteed returns.
 
-The deployment uses one host and one replay worker. Keep it running through at least 2026-12-13 05:00 PKT (00:00 UTC). A systemd timer records readiness every five minutes to `/opt/nvda/uptime.jsonl`, and Docker restart policies restore the stack after reboot. Compute is approximately USD 20.11 per week before storage and public IPv4. No automatic shutdown is configured.
+The deployment uses one host and one replay worker. The retention window extends through 20 December 2026 at 05:00 PKT (00:00 UTC). The instance and encrypted volume carry that date, and EC2 protection against accidental API termination is enabled. A systemd timer records readiness every five minutes to `/opt/nvda/uptime.jsonl`, and Docker restart policies restore the stack after reboot. Incremental compute for 14 days is about USD 40.22 before storage and public IPv4. The host has no automatic shutdown schedule.
 
 ## Kubernetes bonus
 
