@@ -82,7 +82,7 @@ For a non-grading check, run `python scripts/connect_replay.py --practice --chec
 
 ## Release identity
 
-- Running source and image tag `01296d019c32d027a2b0a053efa45fff392784f9`.
-- Image digest `ghcr.io/bravocodes145/nvda-23i-0815@sha256:ba88312aa4224a824cb9a5ea5112e6c61956999b60cd8ab20511933a0f9bc572`.
+- Running source and image tag `ae57183604231f8d926c9af7db0c85881501aa2b`.
+- Image digest `ghcr.io/bravocodes145/nvda-23i-0815@sha256:61fd74254206126853c54a2ec8cfcabc2821c690840c0800ceedb6b89130869e`.
 - Serving artifact `nvda-707f20b8c975`. SHA-256 and tracking lineage are in [the model manifest](evidence/model_manifest.json).
-- [Successful release workflow](https://github.com/bravocodes145/nvda-23I-0815/actions/runs/47498646967). The earlier clean-run artifact documents the preceding release. The [volume-skew replay](evidence/volume-skew-replay.json) documents the updated quality gate behavior.
+- [Successful release workflow](https://github.com/bravocodes145/nvda-23I-0815/actions/runs/47502516783). The earlier clean-run artifact documents the preceding release. The [volume-skew replay](evidence/volume-skew-replay.json) documents the quality gate behavior.
