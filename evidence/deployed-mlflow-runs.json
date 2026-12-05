@@ -1,0 +1,474 @@
+[
+  {
+    "info": {
+      "run_uuid": "15be6e5bf0004943b498f60d112e73f0",
+      "experiment_id": "1",
+      "run_name": "nvda-ffe67af058c8",
+      "user_id": "app",
+      "status": "FINISHED",
+      "start_time": 1796451255467,
+      "end_time": 1796451255596,
+      "artifact_uri": "mlflow-artifacts:/1/15be6e5bf0004943b498f60d112e73f0/artifacts",
+      "lifecycle_stage": "active",
+      "run_id": "15be6e5bf0004943b498f60d112e73f0"
+    },
+    "data": {
+      "metrics": [
+        {
+          "key": "validation_accuracy",
+          "value": 0.5714285714285714,
+          "timestamp": 1796451255509,
+          "step": 0
+        },
+        {
+          "key": "validation_balanced_accuracy",
+          "value": 0.5,
+          "timestamp": 1796451255509,
+          "step": 0
+        },
+        {
+          "key": "validation_brier",
+          "value": 0.2447047487024305,
+          "timestamp": 1796451255509,
+          "step": 0
+        },
+        {
+          "key": "validation_coverage",
+          "value": 1.0,
+          "timestamp": 1796451255509,
+          "step": 0
+        },
+        {
+          "key": "validation_n",
+          "value": 126.0,
+          "timestamp": 1796451255509,
+          "step": 0
+        },
+        {
+          "key": "baseline_brier",
+          "value": 0.24954144620811286,
+          "timestamp": 1796451255524,
+          "step": 0
+        }
+      ],
+      "params": [
+        {
+          "key": "family",
+          "value": "StandardScaler+LogisticRegression"
+        },
+        {
+          "key": "C",
+          "value": "0.05"
+        },
+        {
+          "key": "probability_model_weight",
+          "value": "0.25"
+        },
+        {
+          "key": "data_sha256",
+          "value": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8"
+        },
+        {
+          "key": "train_rows",
+          "value": "1112"
+        },
+        {
+          "key": "eval_rows",
+          "value": "126"
+        },
+        {
+          "key": "evaluation_fit_label_cutoff",
+          "value": "2017-08-08"
+        },
+        {
+          "key": "trained_through",
+          "value": "2018-02-07"
+        }
+      ],
+      "tags": [
+        {
+          "key": "mlflow.user",
+          "value": "app"
+        },
+        {
+          "key": "mlflow.source.name",
+          "value": "/app/src/cli.py"
+        },
+        {
+          "key": "mlflow.source.type",
+          "value": "LOCAL"
+        },
+        {
+          "key": "mlflow.runName",
+          "value": "nvda-ffe67af058c8"
+        },
+        {
+          "key": "promotion",
+          "value": "promoted"
+        }
+      ]
+    },
+    "inputs": {},
+    "outputs": {}
+  },
+  {
+    "info": {
+      "run_uuid": "c426573be33044728b9c30c308decc1c",
+      "experiment_id": "1",
+      "run_name": "nvda-edb75f9c72c7",
+      "user_id": "app",
+      "status": "FINISHED",
+      "start_time": 1796451251025,
+      "end_time": 1796451251224,
+      "artifact_uri": "mlflow-artifacts:/1/c426573be33044728b9c30c308decc1c/artifacts",
+      "lifecycle_stage": "active",
+      "run_id": "c426573be33044728b9c30c308decc1c"
+    },
+    "data": {
+      "metrics": [
+        {
+          "key": "validation_accuracy",
+          "value": 0.5317460317460317,
+          "timestamp": 1796451251088,
+          "step": 0
+        },
+        {
+          "key": "validation_balanced_accuracy",
+          "value": 0.5,
+          "timestamp": 1796451251088,
+          "step": 0
+        },
+        {
+          "key": "validation_brier",
+          "value": 0.2492705480846247,
+          "timestamp": 1796451251088,
+          "step": 0
+        },
+        {
+          "key": "validation_coverage",
+          "value": 1.0,
+          "timestamp": 1796451251088,
+          "step": 0
+        },
+        {
+          "key": "validation_n",
+          "value": 126.0,
+          "timestamp": 1796451251088,
+          "step": 0
+        },
+        {
+          "key": "baseline_brier",
+          "value": 0.25444223985890646,
+          "timestamp": 1796451251114,
+          "step": 0
+        }
+      ],
+      "params": [
+        {
+          "key": "family",
+          "value": "StandardScaler+LogisticRegression"
+        },
+        {
+          "key": "C",
+          "value": "0.05"
+        },
+        {
+          "key": "probability_model_weight",
+          "value": "0.25"
+        },
+        {
+          "key": "data_sha256",
+          "value": "35c5efc1bafd0877acc5a17d3d2c47f091d1ffc485f3a3cd0eeb8956e87ebbc3"
+        },
+        {
+          "key": "train_rows",
+          "value": "1431"
+        },
+        {
+          "key": "eval_rows",
+          "value": "126"
+        },
+        {
+          "key": "evaluation_fit_label_cutoff",
+          "value": "2020-07-11"
+        },
+        {
+          "key": "trained_through",
+          "value": "2020-11-14"
+        }
+      ],
+      "tags": [
+        {
+          "key": "mlflow.user",
+          "value": "app"
+        },
+        {
+          "key": "mlflow.source.name",
+          "value": "/usr/local/lib/python3.13/site-packages/pytest/__main__.py"
+        },
+        {
+          "key": "mlflow.source.type",
+          "value": "LOCAL"
+        },
+        {
+          "key": "mlflow.runName",
+          "value": "nvda-edb75f9c72c7"
+        },
+        {
+          "key": "promotion",
+          "value": "promoted"
+        }
+      ]
+    },
+    "inputs": {},
+    "outputs": {}
+  },
+  {
+    "info": {
+      "run_uuid": "bb35fc7298924a619c694501a42b4418",
+      "experiment_id": "1",
+      "run_name": "nvda-707f20b8c975",
+      "user_id": "bravo",
+      "status": "FINISHED",
+      "start_time": 1796449189439,
+      "end_time": 1796449190159,
+      "artifact_uri": "mlflow-artifacts:/1/bb35fc7298924a619c694501a42b4418/artifacts",
+      "lifecycle_stage": "active",
+      "run_id": "bb35fc7298924a619c694501a42b4418"
+    },
+    "data": {
+      "metrics": [
+        {
+          "key": "validation_accuracy",
+          "value": 0.5714285714285714,
+          "timestamp": 1796449189615,
+          "step": 0
+        },
+        {
+          "key": "validation_balanced_accuracy",
+          "value": 0.5,
+          "timestamp": 1796449189615,
+          "step": 0
+        },
+        {
+          "key": "validation_brier",
+          "value": 0.2447047487024305,
+          "timestamp": 1796449189615,
+          "step": 0
+        },
+        {
+          "key": "validation_coverage",
+          "value": 1.0,
+          "timestamp": 1796449189615,
+          "step": 0
+        },
+        {
+          "key": "validation_n",
+          "value": 126.0,
+          "timestamp": 1796449189615,
+          "step": 0
+        },
+        {
+          "key": "baseline_brier",
+          "value": 0.24954144620811286,
+          "timestamp": 1796449189690,
+          "step": 0
+        }
+      ],
+      "params": [
+        {
+          "key": "family",
+          "value": "StandardScaler+LogisticRegression"
+        },
+        {
+          "key": "C",
+          "value": "0.05"
+        },
+        {
+          "key": "probability_model_weight",
+          "value": "0.25"
+        },
+        {
+          "key": "data_sha256",
+          "value": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8"
+        },
+        {
+          "key": "train_rows",
+          "value": "1112"
+        },
+        {
+          "key": "eval_rows",
+          "value": "126"
+        },
+        {
+          "key": "evaluation_fit_label_cutoff",
+          "value": "2017-08-08"
+        },
+        {
+          "key": "trained_through",
+          "value": "2018-02-07"
+        }
+      ],
+      "tags": [
+        {
+          "key": "mlflow.user",
+          "value": "bravo"
+        },
+        {
+          "key": "mlflow.source.name",
+          "value": "E:\\mlops-activity\\nvda-23I-0815\\src\\cli.py"
+        },
+        {
+          "key": "mlflow.source.type",
+          "value": "LOCAL"
+        },
+        {
+          "key": "mlflow.source.git.commit",
+          "value": "db3e07bd463b69aa2e461b55332887db9cc91a74"
+        },
+        {
+          "key": "mlflow.source.git.branch",
+          "value": "main"
+        },
+        {
+          "key": "mlflow.source.git.repoURL",
+          "value": "https://github.com/bravocodes145/nvda-23I-0815.git"
+        },
+        {
+          "key": "mlflow.runName",
+          "value": "nvda-707f20b8c975"
+        },
+        {
+          "key": "promotion",
+          "value": "promoted"
+        }
+      ]
+    },
+    "inputs": {},
+    "outputs": {}
+  },
+  {
+    "info": {
+      "run_uuid": "86d3e2d87964483baf713de4e387c6b0",
+      "experiment_id": "1",
+      "run_name": "nvda-198e3e188fc1",
+      "user_id": "bravo",
+      "status": "FINISHED",
+      "start_time": 1796449187490,
+      "end_time": 1796449188516,
+      "artifact_uri": "mlflow-artifacts:/1/86d3e2d87964483baf713de4e387c6b0/artifacts",
+      "lifecycle_stage": "active",
+      "run_id": "86d3e2d87964483baf713de4e387c6b0"
+    },
+    "data": {
+      "metrics": [
+        {
+          "key": "validation_accuracy",
+          "value": 0.5793650793650794,
+          "timestamp": 1796449187677,
+          "step": 0
+        },
+        {
+          "key": "validation_balanced_accuracy",
+          "value": 0.47596153846153844,
+          "timestamp": 1796449187677,
+          "step": 0
+        },
+        {
+          "key": "validation_brier",
+          "value": 0.2468945709828653,
+          "timestamp": 1796449187677,
+          "step": 0
+        },
+        {
+          "key": "validation_coverage",
+          "value": 1.0,
+          "timestamp": 1796449187677,
+          "step": 0
+        },
+        {
+          "key": "validation_n",
+          "value": 126.0,
+          "timestamp": 1796449187677,
+          "step": 0
+        },
+        {
+          "key": "baseline_brier",
+          "value": 0.24126102292768956,
+          "timestamp": 1796449187767,
+          "step": 0
+        }
+      ],
+      "params": [
+        {
+          "key": "family",
+          "value": "StandardScaler+LogisticRegression"
+        },
+        {
+          "key": "C",
+          "value": "0.05"
+        },
+        {
+          "key": "probability_model_weight",
+          "value": "0.25"
+        },
+        {
+          "key": "data_sha256",
+          "value": "501d201cfb20d7fe6a8f0883b915ca9e7e047ed69ef785295cb0806dc49d6b27"
+        },
+        {
+          "key": "train_rows",
+          "value": "753"
+        },
+        {
+          "key": "eval_rows",
+          "value": "126"
+        },
+        {
+          "key": "evaluation_fit_label_cutoff",
+          "value": "2016-03-07"
+        },
+        {
+          "key": "trained_through",
+          "value": "2016-09-02"
+        }
+      ],
+      "tags": [
+        {
+          "key": "mlflow.user",
+          "value": "bravo"
+        },
+        {
+          "key": "mlflow.source.name",
+          "value": "E:\\mlops-activity\\nvda-23I-0815\\src\\cli.py"
+        },
+        {
+          "key": "mlflow.source.type",
+          "value": "LOCAL"
+        },
+        {
+          "key": "mlflow.source.git.commit",
+          "value": "db3e07bd463b69aa2e461b55332887db9cc91a74"
+        },
+        {
+          "key": "mlflow.source.git.branch",
+          "value": "main"
+        },
+        {
+          "key": "mlflow.source.git.repoURL",
+          "value": "https://github.com/bravocodes145/nvda-23I-0815.git"
+        },
+        {
+          "key": "mlflow.runName",
+          "value": "nvda-198e3e188fc1"
+        },
+        {
+          "key": "promotion",
+          "value": "promoted"
+        }
+      ]
+    },
+    "inputs": {},
+    "outputs": {}
+  }
+]

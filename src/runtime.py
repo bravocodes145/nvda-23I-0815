@@ -312,7 +312,7 @@ class Agent:
         else:
             self.failures.inc()
             self.s["submission_failures"] += 1
-            d["terminal"] = code is not None and code not in (408, 429) and code < 500
+            d["terminal"] = code is not None and 400 <= code < 500 and code not in (408, 429)
             d["retry_at"] = self.retry_time(headers)
             d["uncertain"] = code is None or code in (200, 201) or (code is not None and code >= 500)
             self.event("ERROR", "SUBMISSION_FAILED", {"http_status": code, "terminal": d["terminal"]}, d["payload"]["event_id"])
@@ -332,7 +332,7 @@ class Agent:
             if ok:
                 d["receipt"] = receipt
             else:
-                d["terminal"] = code is not None and code not in (408, 429) and code < 500
+                d["terminal"] = code is not None and 400 <= code < 500 and code not in (408, 429)
                 d["retry_at"] = self.retry_time(headers)
             self.save()
         self.refresh_metrics()
@@ -438,7 +438,7 @@ class Agent:
         self.save()
         self.flush_evidence(budget=10 if phase == "FINISHED" else 2)
         seconds = session.get("poll_seconds")
-        return float(seconds) if isinstance(seconds, (int, float)) and seconds > 0 else self.c.poll
+        return float(seconds) if isinstance(seconds, (int, float)) and math.isfinite(seconds) and seconds > 0 else self.c.poll
 
     def run(self):
         while not self.stop.is_set():
@@ -458,7 +458,7 @@ class Agent:
             except Exception as e:
                 self.event("ERROR", "RECOVERABLE_LOOP_ERROR", {"error_type": type(e).__name__})
                 wait = self.c.poll
-            self.stop.wait(min(60, wait))
+            self.stop.wait(wait)
 
     def close(self):
         self.stop.set()

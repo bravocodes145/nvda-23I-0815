@@ -172,6 +172,20 @@ def test_lost_receipt_recovered_after_event_closes(config, bars):
     a.close()
 
 
+def test_missing_receipt_does_not_count_acceptance(config, bars):
+    config.mode = "replay"
+    a = Agent(config, lambda *args, **kwargs: (201, {}, {}))
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    d = a.s["decisions"]["local-test:e1"]
+    assert not d["receipt"] and not d["terminal"]
+    d["retry_at"] = 0
+    a.transport = accepted
+    a.submit("local-test:e1")
+    assert d["receipt"]
+    a.close()
+
+
 def test_invalid_snapshot_abstains_and_archives(config, bars):
     config.mode = "replay"
     a = Agent(config, accepted)

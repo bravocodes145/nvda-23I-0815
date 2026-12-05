@@ -1,0 +1,7 @@
+{
+  "expected_seed_model": "nvda-707f20b8c975",
+  "actual_serving_ready": {
+    "ready": true,
+    "model_version": "nvda-707f20b8c975"
+  }
+}

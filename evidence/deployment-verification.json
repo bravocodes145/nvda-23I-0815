@@ -1,0 +1,847 @@
+{
+  "timestamp_utc": "2026-12-05T06:15:16.464023+00:00",
+  "checks": {
+    "health": {
+      "http_status": 200,
+      "response": {
+        "status": "ok",
+        "roll_no": "23I-0815"
+      }
+    },
+    "ready": {
+      "http_status": 200,
+      "response": {
+        "ready": true,
+        "model_version": "nvda-707f20b8c975"
+      }
+    },
+    "agent": {
+      "http_status": 200,
+      "response": {
+        "roll_no": "23I-0815",
+        "last_event_id": null,
+        "state": "OFFLINE",
+        "last_action": "PROMOTE",
+        "model_version": "nvda-707f20b8c975",
+        "drift_detected": false,
+        "last_receipt_id": null
+      }
+    },
+    "prometheus_targets": {
+      "http_status": 200,
+      "response": {
+        "status": "success",
+        "data": {
+          "activeTargets": [
+            {
+              "discoveredLabels": {
+                "__address__": "alertmanager:9093",
+                "__metrics_path__": "/metrics",
+                "__scheme__": "http",
+                "__scrape_interval__": "15s",
+                "__scrape_timeout__": "10s",
+                "job": "alertmanager"
+              },
+              "labels": {
+                "instance": "alertmanager:9093",
+                "job": "alertmanager"
+              },
+              "scrapePool": "alertmanager",
+              "scrapeUrl": "http://alertmanager:9093/metrics",
+              "globalUrl": "http://alertmanager:9093/metrics",
+              "lastError": "",
+              "lastScrape": "2026-12-05T06:15:11.57297847Z",
+              "lastScrapeDuration": 0.002986888,
+              "health": "up",
+              "scrapeInterval": "15s",
+              "scrapeTimeout": "10s"
+            },
+            {
+              "discoveredLabels": {
+                "__address__": "app:8000",
+                "__metrics_path__": "/metrics",
+                "__scheme__": "http",
+                "__scrape_interval__": "15s",
+                "__scrape_timeout__": "10s",
+                "job": "nvda"
+              },
+              "labels": {
+                "instance": "app:8000",
+                "job": "nvda"
+              },
+              "scrapePool": "nvda",
+              "scrapeUrl": "http://app:8000/metrics",
+              "globalUrl": "http://app:8000/metrics",
+              "lastError": "",
+              "lastScrape": "2026-12-05T06:15:03.215610944Z",
+              "lastScrapeDuration": 0.002827382,
+              "health": "up",
+              "scrapeInterval": "15s",
+              "scrapeTimeout": "10s"
+            },
+            {
+              "discoveredLabels": {
+                "__address__": "localhost:9090",
+                "__metrics_path__": "/metrics",
+                "__scheme__": "http",
+                "__scrape_interval__": "15s",
+                "__scrape_timeout__": "10s",
+                "job": "prometheus"
+              },
+              "labels": {
+                "instance": "localhost:9090",
+                "job": "prometheus"
+              },
+              "scrapePool": "prometheus",
+              "scrapeUrl": "http://localhost:9090/metrics",
+              "globalUrl": "http://83c5741b85c8:9090/metrics",
+              "lastError": "",
+              "lastScrape": "2026-12-05T06:15:05.2444761Z",
+              "lastScrapeDuration": 0.005977603,
+              "health": "up",
+              "scrapeInterval": "15s",
+              "scrapeTimeout": "10s"
+            }
+          ],
+          "droppedTargets": [],
+          "droppedTargetCounts": {
+            "alertmanager": 0,
+            "nvda": 0,
+            "prometheus": 0
+          }
+        }
+      }
+    },
+    "grafana_health": {
+      "http_status": 200,
+      "response": {
+        "database": "ok",
+        "version": "13.1.0",
+        "commit": "b309c9bb3b81a748c3a75289236a27309ed2566a"
+      }
+    },
+    "dashboard": {
+      "http_status": 200,
+      "response": {
+        "meta": {
+          "type": "db",
+          "canSave": false,
+          "canEdit": false,
+          "canAdmin": false,
+          "canStar": false,
+          "canDelete": false,
+          "slug": "nvda-market-intelligence-7c-23i-0815",
+          "url": "/d/nvda-operations/nvda-market-intelligence-7c-23i-0815",
+          "expires": "0001-01-01T00:00:00Z",
+          "created": "2026-12-05T05:56:28Z",
+          "updated": "2026-12-05T05:56:28Z",
+          "updatedBy": "Anonymous",
+          "createdBy": "Anonymous",
+          "version": 1,
+          "hasAcl": false,
+          "isFolder": false,
+          "apiVersion": "v0alpha1",
+          "folderId": 0,
+          "folderUid": "",
+          "folderTitle": "General",
+          "folderUrl": "",
+          "provisioned": true,
+          "provisionedExternalId": "nvda.json",
+          "annotationsPermissions": {
+            "dashboard": {
+              "canAdd": false,
+              "canEdit": false,
+              "canDelete": false
+            }
+          }
+        },
+        "dashboard": {
+          "id": 3393495860326400,
+          "panels": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 0
+              },
+              "id": 1,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_model_ready",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Serving model ready",
+              "type": "stat"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 0
+              },
+              "id": 2,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_data_quality_ok",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Data quality",
+              "type": "stat"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 7
+              },
+              "id": 3,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_drift_detected",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Drift / performance bias",
+              "type": "stat"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 7
+              },
+              "id": 4,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_prediction_coverage",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Forecast coverage",
+              "type": "stat"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 14
+              },
+              "id": 5,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "sum by (status) (nvda_predictions_total)",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Accepted decisions by status",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 14
+              },
+              "id": 6,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_data_validation_failures_total",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Data validation failures",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 21
+              },
+              "id": 7,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_submission_failures_total",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Submission failures",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 21
+              },
+              "id": 8,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "sum by (outcome) (nvda_model_retrains_total)",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Retraining outcomes",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 28
+              },
+              "id": 9,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "histogram_quantile(0.95, sum by (le) (rate(nvda_prediction_latency_seconds_bucket[5m])))",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Processing latency p95 (seconds)",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 28
+              },
+              "id": 10,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_matured_brier_score",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Matured prediction Brier score",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 0,
+                "y": 35
+              },
+              "id": 11,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "nvda_evidence_pending",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Central evidence pending",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 3
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 7,
+                "w": 12,
+                "x": 12,
+                "y": 35
+              },
+              "id": 12,
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                }
+              },
+              "targets": [
+                {
+                  "expr": "up{job=\"nvda\"}",
+                  "legendFormat": "{{status}}{{outcome}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "API scrape health",
+              "type": "timeseries"
+            }
+          ],
+          "refresh": "15s",
+          "schemaVersion": 39,
+          "tags": [
+            "nvda",
+            "mlops"
+          ],
+          "time": {
+            "from": "now-1h",
+            "to": "now"
+          },
+          "timezone": "utc",
+          "title": "NVDA Market Intelligence | 23I-0815",
+          "uid": "nvda-operations",
+          "version": 1
+        }
+      }
+    },
+    "panel_1": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_model_ready",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.496,
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_2": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_data_quality_ok",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.497,
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_3": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_drift_detected",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.498,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_4": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_prediction_coverage",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.499,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_5": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "status": "PREDICTED"
+            },
+            "value": [
+              1796451316.499,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "status": "ABSTAINED"
+            },
+            "value": [
+              1796451316.499,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_6": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_data_validation_failures_total",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.5,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_7": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_submission_failures_total",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.501,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_8": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "outcome": "promoted"
+            },
+            "value": [
+              1796451316.502,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "outcome": "rejected"
+            },
+            "value": [
+              1796451316.502,
+              "0"
+            ]
+          },
+          {
+            "metric": {
+              "outcome": "failed"
+            },
+            "value": [
+              1796451316.502,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_9": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {},
+            "value": [
+              1796451316.503,
+              "NaN"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_10": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_matured_brier_score",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.504,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_11": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "nvda_evidence_pending",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.504,
+              "0"
+            ]
+          }
+        ]
+      }
+    },
+    "panel_12": {
+      "status": "success",
+      "data": {
+        "resultType": "vector",
+        "result": [
+          {
+            "metric": {
+              "__name__": "up",
+              "instance": "app:8000",
+              "job": "nvda"
+            },
+            "value": [
+              1796451316.505,
+              "1"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
