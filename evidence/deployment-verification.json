@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-05T06:15:16.464023+00:00",
+  "timestamp_utc": "2026-12-05T06:27:13.526678+00:00",
   "checks": {
     "health": {
       "http_status": 200,
@@ -50,8 +50,8 @@
               "scrapeUrl": "http://alertmanager:9093/metrics",
               "globalUrl": "http://alertmanager:9093/metrics",
               "lastError": "",
-              "lastScrape": "2026-12-05T06:15:11.57297847Z",
-              "lastScrapeDuration": 0.002986888,
+              "lastScrape": "2026-12-05T06:27:11.57297847Z",
+              "lastScrapeDuration": 0.005140734,
               "health": "up",
               "scrapeInterval": "15s",
               "scrapeTimeout": "10s"
@@ -73,8 +73,8 @@
               "scrapeUrl": "http://app:8000/metrics",
               "globalUrl": "http://app:8000/metrics",
               "lastError": "",
-              "lastScrape": "2026-12-05T06:15:03.215610944Z",
-              "lastScrapeDuration": 0.002827382,
+              "lastScrape": "2026-12-05T06:27:03.215610944Z",
+              "lastScrapeDuration": 0.003015413,
               "health": "up",
               "scrapeInterval": "15s",
               "scrapeTimeout": "10s"
@@ -96,8 +96,8 @@
               "scrapeUrl": "http://localhost:9090/metrics",
               "globalUrl": "http://83c5741b85c8:9090/metrics",
               "lastError": "",
-              "lastScrape": "2026-12-05T06:15:05.2444761Z",
-              "lastScrapeDuration": 0.005977603,
+              "lastScrape": "2026-12-05T06:27:05.2444761Z",
+              "lastScrapeDuration": 0.006222987,
               "health": "up",
               "scrapeInterval": "15s",
               "scrapeTimeout": "10s"
@@ -608,7 +608,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.496,
+              1796452033.575,
               "1"
             ]
           }
@@ -627,7 +627,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.497,
+              1796452033.576,
               "1"
             ]
           }
@@ -646,7 +646,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.498,
+              1796452033.576,
               "0"
             ]
           }
@@ -665,7 +665,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.499,
+              1796452033.577,
               "0"
             ]
           }
@@ -682,7 +682,7 @@
               "status": "PREDICTED"
             },
             "value": [
-              1796451316.499,
+              1796452033.578,
               "0"
             ]
           },
@@ -691,7 +691,7 @@
               "status": "ABSTAINED"
             },
             "value": [
-              1796451316.499,
+              1796452033.578,
               "0"
             ]
           }
@@ -710,7 +710,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.5,
+              1796452033.579,
               "0"
             ]
           }
@@ -729,7 +729,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.501,
+              1796452033.58,
               "0"
             ]
           }
@@ -746,7 +746,7 @@
               "outcome": "promoted"
             },
             "value": [
-              1796451316.502,
+              1796452033.58,
               "0"
             ]
           },
@@ -755,7 +755,7 @@
               "outcome": "rejected"
             },
             "value": [
-              1796451316.502,
+              1796452033.58,
               "0"
             ]
           },
@@ -764,7 +764,7 @@
               "outcome": "failed"
             },
             "value": [
-              1796451316.502,
+              1796452033.58,
               "0"
             ]
           }
@@ -779,7 +779,7 @@
           {
             "metric": {},
             "value": [
-              1796451316.503,
+              1796452033.581,
               "NaN"
             ]
           }
@@ -798,7 +798,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.504,
+              1796452033.582,
               "0"
             ]
           }
@@ -817,7 +817,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.504,
+              1796452033.583,
               "0"
             ]
           }
@@ -836,7 +836,7 @@
               "job": "nvda"
             },
             "value": [
-              1796451316.505,
+              1796452033.584,
               "1"
             ]
           }

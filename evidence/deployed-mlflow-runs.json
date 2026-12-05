@@ -217,6 +217,10 @@
         {
           "key": "promotion",
           "value": "promoted"
+        },
+        {
+          "key": "evidence_scope",
+          "value": "SYNTHETIC_CONTAINER_TEST_ONLY"
         }
       ]
     },

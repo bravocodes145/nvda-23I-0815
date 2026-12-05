@@ -1,6 +1,6 @@
 {
   "scope": "LOCAL HTTP FIXTURE ONLY; no instructor calls or receipts",
-  "runtime_path": "E:\\mlops-activity\\nvda-23I-0815\\runtime\\http-demo\\run-leep82ys",
+  "runtime_path": "E:\\mlops-activity\\nvda-23I-0815\\runtime\\http-demo\\run-plt5wezi",
   "predictions": {
     "local-event-0": {
       "schema_version": "1.0",
@@ -65,7 +65,7 @@
     "failed": 0
   },
   "serving_model": {
-    "model_version": "nvda-d2e48c8806ab",
+    "model_version": "nvda-787a2a0dabd1",
     "trained_through": "2018-04-11",
     "data_sha256": "a9553d4e977c015c17d2f5ae8e11c3819014c4682ea57da5038704dbed3fd832",
     "data_version": "a9553d4e977c015c17d2f5ae8e11c3819014c4682ea57da5038704dbed3fd832",
@@ -99,7 +99,7 @@
       "brier_tolerance": 0.02,
       "minimum_evaluation": 30
     },
-    "trigger_evidence_id": "8ee79d90936d4a21ab30e72ac8fff3d8",
+    "trigger_evidence_id": "5eaaa4ffc38b4889b2fb3136aad15711",
     "features": [
       "return1",
       "return5",
@@ -110,8 +110,8 @@
       "volume_ratio",
       "volume_change"
     ],
-    "model_path": "models/nvda-d2e48c8806ab.joblib",
-    "mlflow_run_id": "600fb33589084a7c8eec4b3ee577fadd",
+    "model_path": "models/nvda-787a2a0dabd1.joblib",
+    "mlflow_run_id": "4d6b0c35848547eb9c43ae8cb8606171",
     "model_sha256": "a16cd2e02d9555294e3f5da9ae9ff04d2040be07597672c4b2a01e5e93fe382e"
   },
   "authenticated_http_requests": 8

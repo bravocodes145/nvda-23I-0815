@@ -1,0 +1,56 @@
+{
+  "timestamp_utc": "2026-12-05T06:29:29.989669+00:00",
+  "roll_no": "23I-0815",
+  "region": "ap-southeast-2",
+  "instance_id": "i-0960d34ac93f347e7",
+  "instance_type": "m7i-flex.large",
+  "runtime_source_commit": "67c17b2ca5d5c8cba5027504b3ca4ce8df4e8fdd",
+  "image_id": "sha256:0e5121931a97e00623281c25879d71eb1c14f23d028db3396e2c761c4d581683",
+  "image_digests": [
+    "ghcr.io/bravocodes145/nvda-23i-0815@sha256:0e5121931a97e00623281c25879d71eb1c14f23d028db3396e2c761c4d581683"
+  ],
+  "containers": [
+    {
+      "Name": "nvda-23i-0815-alertmanager-1",
+      "Service": "alertmanager",
+      "Image": "prom/alertmanager:v0.35.1",
+      "State": "running",
+      "Health": ""
+    },
+    {
+      "Name": "nvda-23i-0815-app-1",
+      "Service": "app",
+      "Image": "ghcr.io/bravocodes145/nvda-23i-0815:sha-67c17b2ca5d5c8cba5027504b3ca4ce8df4e8fdd",
+      "State": "running",
+      "Health": "healthy"
+    },
+    {
+      "Name": "nvda-23i-0815-grafana-1",
+      "Service": "grafana",
+      "Image": "grafana/grafana:13.1.0",
+      "State": "running",
+      "Health": ""
+    },
+    {
+      "Name": "nvda-23i-0815-mlflow-1",
+      "Service": "mlflow",
+      "Image": "ghcr.io/mlflow/mlflow:v3.18.0",
+      "State": "running",
+      "Health": "healthy"
+    },
+    {
+      "Name": "nvda-23i-0815-prometheus-1",
+      "Service": "prometheus",
+      "Image": "prom/prometheus:v3.12.0",
+      "State": "running",
+      "Health": ""
+    }
+  ],
+  "actual_ready": {
+    "ready": true,
+    "model_version": "nvda-707f20b8c975"
+  },
+  "minimum_keep_until_utc": "2026-12-13T00:00:00Z",
+  "automatic_shutdown": false,
+  "uptime_timer": "active"
+}
