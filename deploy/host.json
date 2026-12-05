@@ -3,7 +3,7 @@
   "profile": "mlops",
   "region": "ap-southeast-2",
   "instance_id": "i-0960d34ac93f347e7",
-  "instance_type": "t3.small",
+  "instance_type": "m7i-flex.large",
   "public_ip": "52.64.244.252",
   "storage": "25 GiB encrypted gp3",
   "security_group": "sg-0fcdfb6bfd454850b",
