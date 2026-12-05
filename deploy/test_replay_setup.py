@@ -72,7 +72,10 @@ def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkey
             setup.activate({"MARKET_API_URL": expected[0]})
         assert env.read_bytes() == original and len(restart_attempts) == 2
     else:
-        setup.activate({"MARKET_API_URL": expected[0]})
+        fields = {"MARKET_API_URL": expected[0]}
+        if action == "discover":
+            fields.update(MARKET_API_TOKEN=None, SESSION_ID=None)
+        setup.activate(fields)
         assert len(restart_attempts) == 1
         assert f"MARKET_API_URL='{canonical}'" in restart_attempts[0]
         assert f"SESSION_ID='{expected[2]}'" in restart_attempts[0]
@@ -95,7 +98,7 @@ def test_setup_requires_instructor_key_and_same_origin(monkeypatch):
         with urlopen(base + "/") as page:
             assert "Connect Market API" in page.read().decode()
             assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
-        body = {"MARKET_API_URL": "https://api.example.test"}
+        body = {"MARKET_API_URL": "https://api.example.test", "MARKET_API_TOKEN": None, "SESSION_ID": None}
         for sent_key, sent_origin, check, expected in (("wrong", origin, False, 403),
                                                        (key, "https://other.test", False, 403),
                                                        (" " + key + " ", origin, True, 200),

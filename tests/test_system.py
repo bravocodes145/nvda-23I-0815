@@ -237,27 +237,32 @@ def test_volume_skew_is_detected_when_only_volume_changes():
 
 
 def test_discovered_replay_session_can_send_anonymous_requests(tmp_path, monkeypatch):
-    monkeypatch.setenv("ROLL_NO", "23I-0815")
-    monkeypatch.setenv("DATA_MODE", "replay")
-    monkeypatch.setenv("MARKET_API_URL", "https://market.example.test")
-    monkeypatch.setenv("SESSION_ID", "discovered")
+    monkeypatch.setenv("ROLL_NO", "")
+    monkeypatch.delenv("DATA_MODE", raising=False)
+    monkeypatch.setenv("MARKET_API_URL", "https://market.example.test/v1/session/")
+    monkeypatch.setenv("SESSION_ID", "")
     monkeypatch.setenv("EVIDENCE_PATH", str(tmp_path))
     monkeypatch.setenv("DATASET_PATH", "data/nvda.csv")
     monkeypatch.delenv("MARKET_API_TOKEN", raising=False)
-    config = Config.env()
     from unittest.mock import MagicMock
 
-    from src import runtime
+    from src import config as config_module, runtime
 
     response = MagicMock()
     response.__enter__.return_value = response
     response.status, response.headers = 200, {}
-    response.read.return_value = b'{"session_id":"discovered"}'
+    response.read.return_value = b'{"mode":"REPLAY","symbol":"NVDA","session_id":"discovered"}'
     urlopen = MagicMock(return_value=response)
+    monkeypatch.setattr(config_module, "urlopen", urlopen)
     monkeypatch.setattr(runtime, "urlopen", urlopen)
+    config = Config.env()
+    assert (config.mode, config.roll, config.session) == ("replay", "23I-0815", "discovered")
     agent = Agent(config)
     assert agent.http("GET", "/v1/session")[1]["session_id"] == "discovered"
-    assert urlopen.call_args.args[0].get_header("Authorization") is None
+    assert len(urlopen.call_args_list) == 2
+    for call in urlopen.call_args_list:
+        assert call.args[0].full_url == "https://market.example.test/v1/session"
+        assert call.args[0].get_header("Authorization") is None
     agent.close()
 
 

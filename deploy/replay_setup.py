@@ -114,9 +114,9 @@ def activate(fields, check_only=False):
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
 
     active = json.loads(compose("config", "--format", "json"))["services"]["app"]["environment"]
-    if active["DATA_MODE"] != "offline":
+    if (active["DATA_MODE"] or ("replay" if active.get("MARKET_API_URL") else "offline")) != "offline":
         raise SetupError("Replay is already configured. Contact the deployment operator to change it.")
-    values = {key: fields.get(key, "").strip() if key in fields else "" for key in CONFIG}
+    values = {key: (fields.get(key) or "").strip() for key in CONFIG}
     for key in CONFIG[1:]:
         values[key] = values[key] or active.get(key, "")
     if not values["MARKET_API_URL"]:
@@ -200,7 +200,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(fields, dict):
                 return self.reply(400, "Invalid setup fields.")
             check_only = fields.pop("check_only", False)
-            if not isinstance(check_only, bool) or any(key not in CONFIG or not isinstance(val, str) for key, val in fields.items()):
+            if (not isinstance(check_only, bool)
+                    or not isinstance(fields.get("MARKET_API_URL"), str)
+                    or any(key not in CONFIG or (val is not None and not isinstance(val, str))
+                           for key, val in fields.items())):
                 return self.reply(400, "Invalid setup fields.")
             activate(fields, check_only)
         except SetupError as exc:

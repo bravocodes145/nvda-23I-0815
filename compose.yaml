@@ -10,8 +10,8 @@ services:
     image: ghcr.io/bravocodes145/nvda-23i-0815:${IMAGE_TAG:-local}
     restart: unless-stopped
     environment:
-      ROLL_NO: ${ROLL_NO:?Set ROLL_NO in .env}
-      DATA_MODE: ${DATA_MODE:-offline}
+      ROLL_NO: ${ROLL_NO:-23I-0815}
+      DATA_MODE: ${DATA_MODE:-}
       DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
       EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
       MARKET_API_URL: ${MARKET_API_URL:-}
