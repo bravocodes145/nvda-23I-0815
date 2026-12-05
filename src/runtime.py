@@ -1,0 +1,441 @@
+import copy
+import hashlib
+import json
+import math
+import shutil
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+import numpy as np
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
+
+from src.data import atomic_json, digest, features, merge_history, read_csv, validate
+from src.model import Blocked, check_drift, load, probabilities, promote, train
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def epoch(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+class Agent:
+    def __init__(self, config, transport=None, seed="evidence"):
+        self.c = config
+        self.root = Path(config.evidence)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.stop = threading.Event()
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="retrain")
+        self.future = None
+        self.transport = transport or self.http
+        self.registry = CollectorRegistry()
+        self.predictions = Counter("nvda_predictions_total", "Accepted central decisions", ["status"], registry=self.registry)
+        self.validation = Counter("nvda_data_validation_failures_total", "Rejected snapshots", registry=self.registry)
+        self.drift = Gauge("nvda_drift_detected", "Current actionable drift or performance bias", registry=self.registry)
+        self.retrains = Counter("nvda_model_retrains_total", "Completed automatic retrains", ["outcome"], registry=self.registry)
+        self.latency = Histogram("nvda_prediction_latency_seconds", "Event processing excluding polling", registry=self.registry)
+        self.failures = Counter("nvda_submission_failures_total", "Failed prediction submissions", registry=self.registry)
+        self.quality = Gauge("nvda_data_quality_ok", "Latest snapshot passes validation", registry=self.registry)
+        self.brier = Gauge("nvda_matured_brier_score", "Brier on up to 30 latest matured forecasts", registry=self.registry)
+        self.coverage = Gauge("nvda_prediction_coverage", "Predicted fraction of accepted decisions", registry=self.registry)
+        self.ready_metric = Gauge("nvda_model_ready", "Serving model passes artifact verification", registry=self.registry)
+        self.evidence_pending = Gauge("nvda_evidence_pending", "Central evidence awaiting receipt", registry=self.registry)
+        for status in ("PREDICTED", "ABSTAINED"):
+            self.predictions.labels(status)
+        for outcome in ("promoted", "rejected", "failed"):
+            self.retrains.labels(outcome)
+        self.state_path = self.root / ("state-" + hashlib.sha256(f"{config.roll}:{config.session}".encode()).hexdigest()[:12] + ".json")
+        self.s = json.loads(self.state_path.read_text()) if self.state_path.exists() else {
+            "decisions": {}, "outbox": {}, "history": [], "settled": {}, "state": "OFFLINE",
+            "last_event_id": None, "last_action": None, "last_receipt_id": None,
+            "latest": None, "drift_detected": False, "drift_latched": False, "bias_latched": False,
+            "retrain": None, "validation_failures": 0, "submission_failures": 0,
+            "retrain_counts": {"promoted": 0, "rejected": 0, "failed": 0}}
+        seed = Path(seed)
+        if not (self.root / "model_manifest.json").exists() and (seed / "model_manifest.json").exists():
+            shutil.copytree(seed / "models", self.root / "models", dirs_exist_ok=True)
+            shutil.copyfile(seed / "model_manifest.json", self.root / "model_manifest.json")
+        self.model = None
+        try:
+            self.model = load(self.root)
+        except (OSError, ValueError, KeyError):
+            pass
+        if not self.s["history"]:
+            self.s["history"] = read_csv(config.dataset)
+        self.validation.inc(self.s["validation_failures"])
+        self.failures.inc(self.s["submission_failures"])
+        for outcome, count in self.s["retrain_counts"].items():
+            self.retrains.labels(outcome).inc(count)
+        for decision in self.s["decisions"].values():
+            if decision.get("receipt"):
+                self.predictions.labels(decision["payload"]["status"]).inc()
+        self.quality.set(1)
+        self.refresh_metrics()
+        self.save()
+
+    def save(self):
+        with self.lock:
+            atomic_json(self.state_path, self.s)
+
+    def append(self, filename, entry):
+        with self.lock, (self.root / filename).open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False, allow_nan=False) + "\n")
+            f.flush()
+            import os
+            os.fsync(f.fileno())
+
+    def event(self, action, outcome, details=None, event_id=None):
+        with self.lock:
+            row = {"timestamp_utc": now(), "roll_no": self.c.roll, "session_id": self.c.session,
+                   "event_id": event_id, "action": action, "outcome": outcome,
+                   "model_version": self.model[1]["model_version"] if self.model else None,
+                   "details": details or {}}
+            self.s["last_action"] = action
+            if self.c.mode == "replay":
+                evidence_id = uuid.uuid4().hex
+                payload = dict(row, schema_version="1.0", evidence_id=evidence_id)
+                self.s["outbox"][evidence_id] = {"payload": payload, "receipt": None, "terminal": False, "retry_at": 0}
+                self.save()
+            self.append("agent_events.jsonl", row)
+            return evidence_id if self.c.mode == "replay" else uuid.uuid4().hex
+
+    def http(self, method, path, payload=None, timeout=5):
+        if self.c.mode != "replay":
+            raise RuntimeError("Central HTTP forbidden in offline mode")
+        body = json.dumps(payload, allow_nan=False).encode() if payload is not None else None
+        req = Request(self.c.url + path, data=body, method=method,
+                      headers={"Authorization": "Bearer " + self.c.token, "Content-Type": "application/json"})
+        try:
+            with urlopen(req, timeout=timeout) as r:
+                return r.status, json.load(r), dict(r.headers)
+        except HTTPError as e:
+            return e.code, {}, dict(e.headers)
+        except (URLError, TimeoutError, OSError, ValueError):
+            return None, None, {}
+
+    def refresh_metrics(self):
+        self.ready_metric.set(bool(self.model))
+        self.drift.set(self.s["drift_detected"])
+        accepted = [v["payload"] for v in self.s["decisions"].values() if v.get("receipt")]
+        self.coverage.set(sum(p["status"] == "PREDICTED" for p in accepted) / len(accepted) if accepted else 0)
+        self.evidence_pending.set(sum(not v["receipt"] and not v["terminal"] for v in self.s["outbox"].values()))
+
+    def status(self):
+        return {"roll_no": self.c.roll, "last_event_id": self.s["last_event_id"],
+                "state": self.s["state"], "last_action": self.s["last_action"],
+                "model_version": self.model[1]["model_version"] if self.model else None,
+                "drift_detected": self.s["drift_detected"], "last_receipt_id": self.s["last_receipt_id"]}
+
+    def request_retrain(self, event_id, details):
+        trigger = self.event("RETRAIN_REQUESTED", "QUEUED", details, event_id)
+        if self.s["retrain"] is None:
+            self.s["retrain"] = {"trigger": trigger, "event_id": event_id, "last_attempt": None}
+        else:
+            self.s["retrain"].setdefault("additional_triggers", []).append(trigger)
+        self.save()
+
+    def settle(self, bars, event_id):
+        by_date = {r["date"]: r for r in bars}
+        for key, decision in self.s["decisions"].items():
+            p = decision["payload"]
+            if not decision.get("receipt") or p["status"] != "PREDICTED":
+                continue
+            if p["as_of"] in by_date and p["target_date"] in by_date:
+                y = int(by_date[p["target_date"]]["close"] > by_date[p["as_of"]]["close"])
+                self.s["settled"][key] = {"truth": y, "probability_up": p["probability_up"],
+                                          "baseline": decision["baseline"], "target_date": p["target_date"]}
+        rows = sorted(self.s["settled"].values(), key=lambda r: r["target_date"])[-30:]
+        if not rows:
+            return
+        brier = float(np.mean([(r["probability_up"] - r["truth"]) ** 2 for r in rows]))
+        baseline = float(np.mean([(r["baseline"] - r["truth"]) ** 2 for r in rows]))
+        bias = float(np.mean([r["probability_up"] - r["truth"] for r in rows]))
+        self.brier.set(brier)
+        actionable = len(rows) >= 30 and (brier > baseline + 0.05 or (abs(bias) > 0.20 and brier > 0.28))
+        details = {"n": len(rows), "brier": brier, "baseline_brier": baseline, "signed_error": bias,
+                   "minimum_labels": 30, "brier_degradation": 0.05, "bias_threshold": 0.20,
+                   "bias_brier_floor": 0.28, "detected": actionable}
+        self.event("QUALITY_CHECK", "PERFORMANCE_BIAS" if actionable else "MATURED_LABELS", details, event_id)
+        if actionable and not self.s["bias_latched"]:
+            self.request_retrain(event_id, details)
+        self.s["bias_latched"] = actionable
+        self.s["drift_detected"] = self.s["drift_latched"] or actionable
+        atomic_json(self.root / "matured_metrics.json", dict(details,
+                    accuracy=float(np.mean([(r["probability_up"] > 0.5) == r["truth"] for r in rows])),
+                    coverage=self.coverage._value.get()))
+
+    def process(self, session, snapshot):
+        event_id = session["event_id"]
+        if any(snapshot.get(k) != session.get(k) for k in ("session_id", "event_id", "as_of")):
+            self.event("ERROR", "SNAPSHOT_IDENTITY_MISMATCH", {}, event_id)
+            return
+        if session["session_id"] != self.c.session or session.get("symbol") != "NVDA":
+            self.event("ERROR", "SESSION_IDENTITY_MISMATCH", {}, event_id)
+            return
+        self.s["last_event_id"] = event_id
+        key = self.c.session + ":" + event_id
+        if key in self.s["decisions"]:
+            return
+        started = time.monotonic()
+        name = hashlib.sha256(key.encode()).hexdigest()[:20]
+        # Archive the original response before validation or history corrections.
+        atomic_json(self.root / f"snapshots/{name}.json", snapshot)
+        bars = snapshot.get("bars")
+        sha = None
+        try:
+            sha = digest(bars)
+        except (ValueError, TypeError, KeyError):
+            pass
+        reason = "OK"
+        history = None
+        try:
+            validate(bars, session["as_of"])
+            if session["next_session"] <= session["as_of"]:
+                raise ValueError("Target must follow as_of")
+            # Never let development history after the visible cutoff enter replay.
+            previous = [r for r in self.s["history"] if r["date"] <= session["as_of"]]
+            history = merge_history(previous, bars)
+            validate(history, session["as_of"])
+            self.s["history"] = history
+            atomic_json(self.root / "visible_bars.json", history)
+            self.quality.set(1)
+            self.event("VALIDATE", "VALID", {"rows": len(bars), "snapshot": f"snapshots/{name}.json", "data_sha256": sha}, event_id)
+            self.settle(history, event_id)
+            reference = []
+            if self.model:
+                reference_path = self.root / f"models/{self.model[1]['model_version']}-data.json"
+                reference = json.loads(reference_path.read_text())
+            detected, drift_details = check_drift(reference, history) if reference else (False, {"result": "NO_MODEL_REFERENCE"})
+            self.event("DRIFT_CHECK", "DETECTED" if detected else "CLEAR", drift_details, event_id)
+            if detected and not self.s["drift_latched"]:
+                self.request_retrain(event_id, drift_details)
+            self.s["drift_latched"] = detected
+            self.s["drift_detected"] = detected or self.s["bias_latched"]
+        except (ValueError, TypeError, KeyError, OSError) as e:
+            reason = "INVALID_DATA"
+            self.validation.inc()
+            self.s["validation_failures"] += 1
+            self.quality.set(0)
+            self.event("VALIDATE", "INVALID_DATA", {"reason": str(e), "snapshot": f"snapshots/{name}.json"}, event_id)
+            self.event("DRIFT_CHECK", "BLOCKED_INVALID_DATA", {"reason": "Invalid data is not statistical drift"}, event_id)
+        model = self.model
+        p = None
+        if reason == "OK":
+            if not model or model[1]["trained_through"] > session["as_of"]:
+                reason = "MODEL_UNAVAILABLE"
+            else:
+                x = features(history).tail(1)
+                if x.isna().any().any():
+                    reason = "INSUFFICIENT_DATA"
+                else:
+                    p = float(probabilities(model[0], x)[0])
+                    if not math.isfinite(p) or not 0 <= p <= 1:
+                        reason, p = "MODEL_UNAVAILABLE", None
+        payload = {"schema_version": "1.0", "roll_no": self.c.roll, "session_id": self.c.session,
+                   "event_id": event_id, "symbol": "NVDA", "as_of": session["as_of"],
+                   "target_date": session["next_session"], "status": "PREDICTED" if reason == "OK" else "ABSTAINED",
+                   "direction": ("UP" if p > 0.5 else "DOWN") if p is not None else None,
+                   "probability_up": p, "model_version": model[1]["model_version"] if model else None,
+                   "model_sha256": model[1]["model_sha256"] if model else None,
+                   "trained_through": model[1]["trained_through"] if model else None,
+                   "data_sha256": sha, "drift_detected": bool(self.s["drift_detected"]), "reason_code": reason}
+        if reason == "MODEL_UNAVAILABLE":
+            for field in ("model_version", "model_sha256", "trained_through"):
+                payload[field] = None
+        labels = [int(b["close"] > a["close"]) for a, b in zip(history or [], (history or [])[1:])]
+        baseline = float(np.clip(np.mean(labels[-60:]), 0.05, 0.95)) if labels else 0.5
+        self.s["decisions"][key] = {"payload": payload, "receipt": None, "attempts": 0,
+                                     "terminal": False, "retry_at": 0, "deadline": session["deadline_utc"],
+                                     "baseline": baseline}
+        self.event("PREDICT" if p is not None else "ABSTAIN", reason, {"probability_up": p, "data_sha256": sha}, event_id)
+        self.save()
+        self.submit(key)
+        self.latency.observe(time.monotonic() - started)
+        self.refresh_metrics()
+
+    @staticmethod
+    def retry_time(headers):
+        value = next((v for k, v in headers.items() if k.lower() == "retry-after"), "1")
+        try:
+            return time.time() + max(1, float(value))
+        except ValueError:
+            from email.utils import parsedate_to_datetime
+            try:
+                return max(time.time() + 1, parsedate_to_datetime(value).timestamp())
+            except (TypeError, ValueError):
+                return time.time() + 1
+
+    def submit(self, key):
+        d = self.s["decisions"][key]
+        if d["receipt"] or d["terminal"] or time.time() < d["retry_at"]:
+            return
+        remaining = epoch(d["deadline"]) - time.time()
+        if remaining <= 0:
+            d["terminal"] = True
+            self.event("ERROR", "PREDICTION_DEADLINE_EXPIRED", {}, d["payload"]["event_id"])
+            self.save()
+            return
+        d["attempts"] += 1
+        self.s["latest"] = d["payload"]
+        self.save()
+        code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=min(5, remaining))
+        accepted = code in (200, 201) and isinstance(receipt, dict) and receipt.get("status") == "ACCEPTED" and receipt.get("receipt_id")
+        self.append("predictions.jsonl", {"timestamp_utc": now(), "roll_no": self.c.roll,
+                    "session_id": self.c.session, "event_id": d["payload"]["event_id"], "attempt_no": d["attempts"],
+                    "payload": d["payload"], "http_status": code, "receipt": receipt,
+                    "error": None if accepted else "No accepted central receipt"})
+        if accepted:
+            d["receipt"] = receipt
+            self.s["last_receipt_id"] = receipt["receipt_id"]
+            self.predictions.labels(d["payload"]["status"]).inc()
+            self.event("SUBMIT", "ACCEPTED", {"receipt_id": receipt["receipt_id"]}, d["payload"]["event_id"])
+        else:
+            self.failures.inc()
+            self.s["submission_failures"] += 1
+            d["terminal"] = code is not None and code not in (408, 429) and code < 500
+            d["retry_at"] = self.retry_time(headers)
+            self.event("ERROR", "SUBMISSION_FAILED", {"http_status": code, "terminal": d["terminal"]}, d["payload"]["event_id"])
+        self.save()
+
+    def flush_evidence(self, budget=2):
+        for d in list(self.s["outbox"].values()):
+            if budget <= 0:
+                break
+            if d["receipt"] or d["terminal"] or time.time() < d["retry_at"]:
+                continue
+            budget -= 1
+            code, receipt, headers = self.transport("POST", "/v1/agent-events", d["payload"], timeout=2)
+            ok = code in (200, 201) and isinstance(receipt, dict) and receipt.get("status") == "ACCEPTED" and receipt.get("receipt_id")
+            self.append("agent_receipts.jsonl", {"payload": d["payload"], "http_status": code,
+                        "receipt": receipt, "timestamp_utc": now(), "error": None if ok else "No accepted evidence receipt"})
+            if ok:
+                d["receipt"] = receipt
+            else:
+                d["terminal"] = code is not None and code not in (408, 429) and code < 500
+                d["retry_at"] = self.retry_time(headers)
+            self.save()
+        self.refresh_metrics()
+
+    def training_tick(self):
+        if self.future and self.future.done():
+            request = self.s["retrain"]
+            event_id = request["event_id"]
+            try:
+                candidate = self.future.result()
+                self.event("TRAIN", "COMPLETE", candidate[1], event_id)
+                self.event("QUALITY_CHECK", "PASS" if candidate[1]["gate"]["passed"] else "FAIL", candidate[1], event_id)
+                old = self.model[1] if self.model else None
+                if promote(self.root, candidate):
+                    self.model = load(self.root)
+                    outcome = "promoted"
+                    self.event("PROMOTE", "SERVING", {"old": old, "new": self.model[1],
+                               "verified_serving_hash": self.model[1]["model_sha256"],
+                               "verified_probability": float(probabilities(self.model[0], features(self.s['history']).tail(1))[0])}, event_id)
+                else:
+                    outcome = "rejected"
+                    self.event("REJECT", "INCUMBENT_RETAINED", candidate[1], event_id)
+                self.retrains.labels(outcome).inc()
+                self.s["retrain_counts"][outcome] += 1
+                self.s["retrain"] = None
+            except Blocked as e:
+                self.event("TRAIN", "BLOCKED_INSUFFICIENT_LABELS", {"reason": str(e), "trigger_evidence_id": request["trigger"]}, event_id)
+            except Exception as e:
+                self.retrains.labels("failed").inc()
+                self.s["retrain_counts"]["failed"] += 1
+                self.event("ERROR", "TRAIN_FAILED_INCUMBENT_RETAINED", {"error_type": type(e).__name__}, event_id)
+            self.future = None
+            self.save()
+        request = self.s["retrain"]
+        if request and not self.future:
+            version = digest(self.s["history"])
+            if version != request["last_attempt"]:
+                request["last_attempt"] = version
+                self.save()
+                self.event("TRAIN", "STARTED", {"trigger_evidence_id": request["trigger"], "data_sha256": version,
+                           "label_cutoff": self.s["history"][-1]["date"]}, request["event_id"])
+                self.future = self.pool.submit(train, copy.deepcopy(self.s["history"]), self.root, self.model, request["trigger"])
+        self.refresh_metrics()
+
+    def tick(self):
+        if self.c.mode != "replay":
+            return self.c.poll
+        self.training_tick()
+        code, session, headers = self.transport("GET", "/v1/session", timeout=5)
+        if code != 200 or not isinstance(session, dict):
+            self.s["state"] = "AUTH_ERROR" if code in (401, 403) else "API_UNAVAILABLE"
+            self.event("ERROR", self.s["state"], {"http_status": code})
+            return max(self.c.poll, self.retry_time(headers) - time.time())
+        if session.get("session_id") != self.c.session or session.get("symbol") != "NVDA":
+            self.s["state"] = "CONFIG_ERROR"
+            self.event("ERROR", "SESSION_IDENTITY_MISMATCH")
+            return self.c.poll
+        phase = session.get("phase")
+        self.s["state"] = phase
+        if phase == "OPEN":
+            event_id = session.get("event_id")
+            if not isinstance(event_id, str) or not event_id or not all(session.get(k) for k in ("as_of", "next_session", "deadline_utc")):
+                self.event("ERROR", "INVALID_SESSION_CONTRACT")
+                return self.c.poll
+            key = self.c.session + ":" + event_id
+            if key not in self.s["decisions"] and epoch(session["deadline_utc"]) > time.time():
+                code, snapshot, headers = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
+                self.event("FETCH", "OK" if code == 200 else "FAILED", {"http_status": code}, event_id)
+                if code == 200 and isinstance(snapshot, dict):
+                    self.process(session, snapshot)
+            elif key in self.s["decisions"]:
+                self.submit(key)
+        elif phase == "FINISHED":
+            if not self.s.get("final_settled"):
+                code, snapshot, _ = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
+                if code == 200 and isinstance(snapshot, dict) and snapshot.get("session_id") == self.c.session and snapshot.get("as_of") == session.get("as_of"):
+                    try:
+                        validate(snapshot["bars"], session["as_of"])
+                        atomic_json(self.root / "snapshots/final.json", snapshot)
+                        history = merge_history([r for r in self.s["history"] if r["date"] <= session["as_of"]], snapshot["bars"])
+                        self.s["history"] = history
+                        atomic_json(self.root / "visible_bars.json", history)
+                        self.settle(history, None)
+                        self.s["final_settled"] = True
+                    except (ValueError, KeyError, TypeError):
+                        self.event("ERROR", "INVALID_FINAL_SNAPSHOT")
+            self.s["evidence_deadline"] = session.get("evidence_deadline_utc") or self.s.get("evidence_deadline") or (datetime.now(timezone.utc).timestamp() + 600)
+        self.training_tick()
+        self.save()
+        self.flush_evidence(budget=10 if phase == "FINISHED" else 2)
+        seconds = session.get("poll_seconds")
+        return float(seconds) if isinstance(seconds, (int, float)) and seconds > 0 else self.c.poll
+
+    def run(self):
+        while not self.stop.is_set():
+            try:
+                if self.s["state"] == "FINISHED" and self.s.get("final_settled"):
+                    self.training_tick()
+                    deadline = self.s["evidence_deadline"]
+                    if time.time() < (epoch(deadline) if isinstance(deadline, str) else deadline):
+                        self.flush_evidence(20)
+                    else:
+                        self.s["state"] = "COMPLETE"
+                        self.save()
+                        return
+                    wait = self.c.poll
+                else:
+                    wait = self.tick()
+            except Exception as e:
+                self.event("ERROR", "RECOVERABLE_LOOP_ERROR", {"error_type": type(e).__name__})
+                wait = self.c.poll
+            self.stop.wait(min(60, wait))
+
+    def close(self):
+        self.stop.set()
+        self.pool.shutdown(wait=True)
+        self.training_tick()
+        self.save()

@@ -1,0 +1,5 @@
+outs:
+- md5: f32b1ed34ecbc4787e2d0c68a832aa33
+  size: 39719
+  hash: md5
+  path: initial.csv

@@ -1,0 +1,11 @@
+{
+  "source_file": "all_stocks_5yr.csv",
+  "source_sha256": "6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf",
+  "selection": "Name == NVDA; six original OHLCV fields; original adjustment basis unchanged",
+  "initial_rows": 900,
+  "expanded_rows": 1259,
+  "first_date": "2013-02-08",
+  "last_date": "2018-02-07",
+  "initial_canonical_sha256": "501d201cfb20d7fe6a8f0883b915ca9e7e047ed69ef785295cb0806dc49d6b27",
+  "expanded_canonical_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8"
+}
