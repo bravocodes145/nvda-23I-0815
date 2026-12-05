@@ -1,0 +1,22 @@
+{
+  "checked_at_utc": "2026-12-05T08:05:30.139946+00:00",
+  "operations_revision": "88dd4ee1fe86f5c971b803fb6c5731e41a5f3625",
+  "browser": {
+    "practice_url_entered_on_instructor_page": "routed to /demo/connect, HTTP 200",
+    "pasted_key_whitespace_accepted": true,
+    "direct_practice_verified": true,
+    "direct_practice_prefills_demo_url_and_session": true,
+    "page_errors": 0
+  },
+  "cli": {
+    "practice_check": "HTTP 200, connection verified",
+    "instructor_check_with_missing_credentials": "HTTP 422, prompt for official token and session"
+  },
+  "after_checks": {
+    "practice_app": "OFFLINE",
+    "graded_app": "OFFLINE",
+    "model_version": "nvda-707f20b8c975",
+    "live_instructor_connection_attempted": false
+  },
+  "focused_tests_passed": 12
+}
