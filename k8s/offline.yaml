@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nvda-23i-0815-demo
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda
+  namespace: nvda-23i-0815-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nvda
+  template:
+    metadata:
+      labels:
+        app: nvda
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/bravocodes145/nvda-23i-0815@sha256:04ddd499640581722ee9eef5da1c906d7ac7acb51a6e0f4a3e05ee92b1b57193
+          env:
+            - name: ROLL_NO
+              value: "23I-0815"
+            - name: DATA_MODE
+              value: "offline"
+          ports:
+            - name: http
+              containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: state
+              mountPath: /evidence
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+      volumes:
+        - name: state
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda
+  namespace: nvda-23i-0815-demo
+spec:
+  selector:
+    app: nvda
+  ports:
+    - port: 8000
+      targetPort: http
