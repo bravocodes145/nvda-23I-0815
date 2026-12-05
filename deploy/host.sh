@@ -23,7 +23,7 @@ fi
 /opt/nvda/dvc/bin/dvc pull
 export IMAGE_TAG="sha-$revision"
 docker compose pull
-docker compose up --no-build -d
+docker compose up --no-build -d --wait --wait-timeout 180
 docker compose ps
 printf '%s\n' "$revision" > /opt/nvda/deployed-sha
 cp deploy/nvda-uptime.service deploy/nvda-uptime.timer /etc/systemd/system/
