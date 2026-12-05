@@ -2,13 +2,13 @@
 
 **Rayyan Qamar Hashmi · 23I-0815**
 
-**Submission SHA** [`4c040ae2c576d78fcc3fd778fe3efb50368a2cb4`](https://github.com/bravocodes145/nvda-23I-0815/commit/4c040ae2c576d78fcc3fd778fe3efb50368a2cb4)
+**Submission SHA** [`12d0c8d47eb728f0fbaaf8ad3767a4238b3d9bdf`](https://github.com/bravocodes145/nvda-23I-0815/commit/12d0c8d47eb728f0fbaaf8ad3767a4238b3d9bdf)
 
 An unattended daily NVDA direction service: causal supervised probabilities, durable replay submissions, delayed-outcome monitoring, drift-triggered retraining and gated model promotion.
 
 The AWS deployment offers [API readiness](https://13-239-232-157.sslip.io/ready), [API documentation](https://13-239-232-157.sslip.io/docs), and a [live Grafana dashboard](http://13.239.232.157:3000/d/nvda-operations). Use [Agent status](https://13-239-232-157.sslip.io/agent/status) to see the current replay state, model version, and latest receipt.
 
-Start with the [evaluator quickstart](EVALUATOR.md) for credential-free reproduction and the [screenshot index](evidence/README.md) for each tested requirement. The operational image and serving model are pinned in the evaluator guide.
+Start with the [evaluator quickstart](EVALUATOR.md) for credential-free reproduction, [challenge.md](challenge.md) for the engineering decisions, and the [screenshot index](evidence/README.md) for each tested requirement. The operational image and serving model are pinned in the evaluator guide.
 
 For official replay, follow the [instructor's v1 contract](https://github.com/hammadmajeed/mlops_fall_26_open_lab#shared-integration-contract-v1) and the connection steps below. The deployment uses the published app image and its persistent model volume. [Release identity and image digest](EVALUATOR.md#release-identity)
 
@@ -86,10 +86,10 @@ The Slack drill evidence records earlier authorized delivery. This verification 
 ## Connect the instructor's Market API
 
 1. At the scheduled replay, open the [HTTPS instructor setup window](https://13-239-232-157.sslip.io/). Paste the instructor's Market API URL and enter the privately shared deployment setup key.
-2. The window discovers the NVDA session. If the API requires a bearer token and the deployment has no valid token saved, enter the instructor-issued token under **Replay token and session ID**.
-3. Use **Verify connection** to check the URL, token, and session. Then use **Connect and start replay**. The listener fetches and submits each eligible event automatically. Follow progress through [Agent status](https://13-239-232-157.sslip.io/agent/status) or [Grafana](http://13.239.232.157:3000/d/nvda-operations).
+2. The URL is the only required Market API setting. The listener uses roll number `23I-0815` and discovers the NVDA session. Leave **Replay token and session ID** blank unless the provider requires a token or you want to confirm a specific session.
+3. Use **Verify connection** to check the API and discover the session. Then use **Connect and start replay**. The listener fetches and submits each eligible event automatically. Follow progress through [Agent status](https://13-239-232-157.sslip.io/agent/status) or [Grafana](http://13.239.232.157:3000/d/nvda-operations).
 
-From a repository checkout, the instructor can use Python 3.10 or newer without AWS access. The terminal prompts for sensitive values without echoing them.
+From a repository checkout, the instructor can use Python 3.10 or newer without AWS access. The terminal prompts for the Market API URL and the deployment setup key. Set `MARKET_API_TOKEN` in the private environment only if the provider requires a bearer token.
 
 ```sh
 python scripts/connect_replay.py --check
@@ -100,17 +100,14 @@ The first command verifies the connection. The second saves the settings and sta
 
 ### Direct Compose configuration
 
-Save the instructor's details privately in `.env`:
+Set the instructor-provided URL in `.env` and select replay mode if you copied the offline example.
 
 ```dotenv
-ROLL_NO=23I-0815
 DATA_MODE=replay
 MARKET_API_URL=https://instructor-supplied-base-url
-MARKET_API_TOKEN=private-individual-token
-SESSION_ID=instructor-supplied-session
 ```
 
-Then run the same `docker compose up --build -d`. Use the base URL without a `/v1` suffix in the direct Compose configuration. Source and quality thresholds must be frozen before replay. The runtime accepts connection configuration and makes autonomous model and data updates.
+Then run `docker compose up --build -d`. The base URL, `/v1` and `/v1/session` are accepted. `ROLL_NO`, `MARKET_API_TOKEN` and `SESSION_ID` can be omitted or blank. If `DATA_MODE` is unset, supplying a URL selects replay. An explicit `DATA_MODE=offline` continues to use the bundled data only. Replay makes autonomous model and data updates using the frozen quality and drift policy.
 
 | Instructor endpoint | How the listener uses it |
 |---|---|
@@ -186,7 +183,7 @@ GitHub Actions runs tests, restores DVC data, validates Compose, builds and publ
 
 ## Remaining instructor inputs and limitations
 
-The individualized exercise remains pending in `challenge.md`. Live replay and instructor evidence receipts need the later URL, token and session. Private replay outcomes and forecasting marks cannot be promised. The service expresses uncertainty and may abstain on unsafe data; it is not an investment recommendation and offers no guaranteed returns.
+The individualized instructor prompt is pending. [challenge.md](challenge.md) documents the implemented decisions and verification. Official predictions and receipts await the instructor's replay URL and scheduled events. Forecasts express uncertainty, and unsafe data can lead to an abstention.
 
 The deployment uses one host and one replay worker. The retention window extends through 20 December 2026 at 05:00 PKT (00:00 UTC). The instance and encrypted volume carry that date, and EC2 protection against accidental API termination is enabled. A systemd timer records readiness every five minutes to `/opt/nvda/uptime.jsonl`, and Docker restart policies restore the stack after reboot. Incremental compute for 14 days is about USD 40.22 before storage and public IPv4. The host has no automatic shutdown schedule.
 
