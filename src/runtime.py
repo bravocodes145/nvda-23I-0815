@@ -432,7 +432,12 @@ class Agent:
                 if decision.get("uncertain"):
                     self.submit(key, recover=True)
             if not self.s.get("final_settled"):
-                code, snapshot, _ = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
+                code, snapshot, headers = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
+                if code != 200:
+                    if code in (401, 403):
+                        self.s["state"] = "AUTH_ERROR"
+                    self.save()
+                    return max(poll, self.retry_time(headers) - time.time())
                 if code == 200 and isinstance(snapshot, dict) and snapshot.get("session_id") == self.c.session and snapshot.get("as_of") == session.get("as_of"):
                     try:
                         validate(snapshot["bars"], session["as_of"])
