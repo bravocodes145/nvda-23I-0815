@@ -15,6 +15,11 @@ from src.model import Blocked, gate, load, promote, train
 from src.runtime import Agent
 
 
+@pytest.fixture(autouse=True)
+def isolate_tracking(monkeypatch):
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+
+
 @pytest.fixture
 def bars():
     rng = np.random.default_rng(42)
@@ -84,6 +89,14 @@ def test_last_row_unlabeled_and_features_causal(bars):
     changed = copy.deepcopy(bars)
     changed[-1]["close"] *= 10
     assert features(changed).iloc[:-1].equals(x.iloc[:-1])
+
+
+def test_zero_volume_is_valid_and_predictable(bars):
+    for row in bars:
+        row["volume"] = 0
+    assert validate(bars)
+    assert not features(bars).tail(1).isna().any().any()
+    assert features(bars).iloc[-1]["volume_ratio"] == 0
 
 
 def test_authoritative_repairs_do_not_append_duplicates(bars):

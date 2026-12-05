@@ -61,7 +61,7 @@ def features(bars):
                       "range": (df.high - df.low) / close,
                       "body": (close - df.open) / close,
                       "volatility20": ret.rolling(20).std(),
-                      "volume_ratio": volume / volume.rolling(20).mean().replace(0, np.nan),
+                      "volume_ratio": volume / volume.rolling(20).mean().replace(0, 1),
                       "volume_change": np.log1p(volume).diff()})
     return x.replace([np.inf, -np.inf], np.nan)
 

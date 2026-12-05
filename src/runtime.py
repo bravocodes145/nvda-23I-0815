@@ -16,7 +16,7 @@ import numpy as np
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 from src.data import atomic_json, digest, features, merge_history, read_csv, validate
-from src.model import Blocked, check_drift, load, probabilities, promote, train
+from src.model import Blocked, check_drift, load, probabilities, promote, scores, train
 
 
 def now():
@@ -172,9 +172,10 @@ class Agent:
             self.request_retrain(event_id, details)
         self.s["bias_latched"] = actionable
         self.s["drift_detected"] = self.s["drift_latched"] or actionable
-        atomic_json(self.root / "matured_metrics.json", dict(details,
-                    accuracy=float(np.mean([(r["probability_up"] > 0.5) == r["truth"] for r in rows])),
-                    coverage=self.coverage._value.get()))
+        measured = scores(np.array([r["truth"] for r in rows]), np.array([r["probability_up"] for r in rows]))
+        accepted = [d["payload"] for d in self.s["decisions"].values() if d.get("receipt")]
+        measured["coverage"] = sum(p["status"] == "PREDICTED" for p in accepted) / len(accepted)
+        atomic_json(self.root / "matured_metrics.json", details | measured)
 
     def process(self, session, snapshot):
         event_id = session["event_id"]

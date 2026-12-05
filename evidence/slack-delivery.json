@@ -1,0 +1,24 @@
+{
+  "scope": "Authorized actual Alertmanager-to-Slack delivery test",
+  "timestamp_utc": "2026-12-05T06:11:04.379599+00:00",
+  "alert": {
+    "labels": {
+      "alertname": "NVDADataQualityFailure",
+      "severity": "warning",
+      "scope": "authorized-delivery-test",
+      "roll_no": "23I-0815"
+    },
+    "annotations": {
+      "summary": "23I-0815 Rayyan Qamar Hashmi: authorized MLOps Alertmanager-to-Slack delivery test; simulated data-quality alert"
+    },
+    "startsAt": "2026-12-05T06:11:04.379599+00:00",
+    "endsAt": "2026-12-05T06:13:04.379599+00:00",
+    "generatorURL": "http://localhost:9090"
+  },
+  "alertmanager_post_status": 200,
+  "slack_notifications_before": 0,
+  "slack_notifications_after": 1,
+  "slack_failures_before": 0,
+  "slack_failures_after": 0,
+  "delivery_verified": true
+}
