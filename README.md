@@ -2,6 +2,8 @@
 
 **Rayyan Qamar Hashmi · 23I-0815**
 
+**Submission SHA** [`4c040ae2c576d78fcc3fd778fe3efb50368a2cb4`](https://github.com/bravocodes145/nvda-23I-0815/commit/4c040ae2c576d78fcc3fd778fe3efb50368a2cb4)
+
 An unattended daily NVDA direction service: causal supervised probabilities, durable replay submissions, delayed-outcome monitoring, drift-triggered retraining and gated model promotion.
 
 The AWS deployment offers [API readiness](https://13-239-232-157.sslip.io/ready), [API documentation](https://13-239-232-157.sslip.io/docs), and a [live Grafana dashboard](http://13.239.232.157:3000/d/nvda-operations). Use [Agent status](https://13-239-232-157.sslip.io/agent/status) to see the current replay state, model version, and latest receipt.
