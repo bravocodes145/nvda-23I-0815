@@ -315,6 +315,8 @@ class Agent:
             d["terminal"] = code is not None and 400 <= code < 500 and code not in (408, 429)
             d["retry_at"] = self.retry_time(headers)
             d["uncertain"] = code is None or code in (200, 201) or (code is not None and code >= 500)
+            if code in (401, 403):
+                self.s["state"] = "AUTH_ERROR"
             self.event("ERROR", "SUBMISSION_FAILED", {"http_status": code, "terminal": d["terminal"]}, d["payload"]["event_id"])
         self.save()
 
@@ -334,6 +336,8 @@ class Agent:
             else:
                 d["terminal"] = code is not None and 400 <= code < 500 and code not in (408, 429)
                 d["retry_at"] = self.retry_time(headers)
+                if code in (401, 403):
+                    self.s["state"] = "AUTH_ERROR"
             self.save()
         self.refresh_metrics()
 
@@ -398,6 +402,8 @@ class Agent:
             self.event("ERROR", "SESSION_IDENTITY_MISMATCH")
             return self.c.poll
         phase = session.get("phase")
+        seconds = session.get("poll_seconds")
+        poll = float(seconds) if isinstance(seconds, (int, float)) and math.isfinite(seconds) and seconds > 0 else self.c.poll
         self.s["state"] = phase
         if phase == "OPEN":
             event_id = session.get("event_id")
@@ -410,6 +416,11 @@ class Agent:
                 self.event("FETCH", "OK" if code == 200 else "FAILED", {"http_status": code}, event_id)
                 if code == 200 and isinstance(snapshot, dict):
                     self.process(session, snapshot)
+                else:
+                    if code in (401, 403):
+                        self.s["state"] = "AUTH_ERROR"
+                    self.save()
+                    return max(poll, self.retry_time(headers) - time.time())
             elif key in self.s["decisions"]:
                 self.submit(key, recover=True)
         elif phase == "CLOSED":
@@ -437,8 +448,7 @@ class Agent:
         self.training_tick()
         self.save()
         self.flush_evidence(budget=10 if phase == "FINISHED" else 2)
-        seconds = session.get("poll_seconds")
-        return float(seconds) if isinstance(seconds, (int, float)) and math.isfinite(seconds) and seconds > 0 else self.c.poll
+        return poll
 
     def run(self):
         while not self.stop.is_set():
@@ -455,6 +465,9 @@ class Agent:
                     wait = self.c.poll
                 else:
                     wait = self.tick()
+                    if self.s["state"] in {"AUTH_ERROR", "CONFIG_ERROR"}:
+                        self.save()
+                        return
             except Exception as e:
                 self.event("ERROR", "RECOVERABLE_LOOP_ERROR", {"error_type": type(e).__name__})
                 wait = self.c.poll

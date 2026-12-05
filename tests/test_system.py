@@ -245,6 +245,24 @@ def test_deadline_and_retry_after(config, bars):
     a.close()
 
 
+def test_bar_rate_limit_and_auth_listener_stop(config, bars):
+    config.mode = "replay"
+    s = session(bars)
+    def limited(method, path, payload=None, timeout=5):
+        return (200, s, {}) if path == "/v1/session" else (429, {}, {"Retry-After": "30"})
+    a = Agent(config, limited)
+    assert a.tick() >= 29
+    assert not a.s["decisions"]
+    calls = []
+    def unauthorized(*args, **kwargs):
+        calls.append(args)
+        return 401, {}, {}
+    a.transport = unauthorized
+    a.run()
+    assert len(calls) == 1 and a.s["state"] == "AUTH_ERROR"
+    a.close()
+
+
 def test_offline_never_contacts_central_and_api_contract(config):
     from unittest.mock import patch
     with patch("src.runtime.urlopen", side_effect=AssertionError("offline network")):

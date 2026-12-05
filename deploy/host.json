@@ -10,6 +10,6 @@
   "management": "AWS Systems Manager",
   "iam_role": "nvda-23I-0815-ssm (AmazonSSMManagedInstanceCore only)",
   "public_ports": [8000, 3000],
-  "minimum_keep_until": "2026-12-12 after deployment verification time",
+  "minimum_keep_until": "2026-12-13T00:00:00Z",
   "automatic_termination": false
 }
