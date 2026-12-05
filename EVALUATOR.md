@@ -69,14 +69,14 @@ For live replay, preserve the submitted policy and inject only the instructor-is
 
 ### Connect from the command line
 
-Run from the repository with Python 3.10 or newer. The CLI needs no dependencies or AWS access and prompts for the setup key and Market API token without echoing them.
+Run from the repository with Python 3.10 or newer. The CLI needs no dependencies or AWS access. It prompts for the Market API URL and privately shared deployment setup key and discovers the session.
 
 ```sh
 python scripts/connect_replay.py --check
 python scripts/connect_replay.py
 ```
 
-The first command verifies the setup during the authorized window. The second saves the connection and starts the listener. To supply the endpoint and session directly, pass `--market-api-url` and `--session-id`. Keep keys out of command arguments. If you use a standalone download of [connect_replay.py](scripts/connect_replay.py), run it as `python connect_replay.py`.
+The first command verifies the setup during the authorized window. The second saves the connection and starts the listener. `--market-api-url` skips the URL prompt. If the provider requires a token, supply `MARKET_API_TOKEN` through the private environment. `--session-id` is an optional explicit session override. If you use a standalone download of [connect_replay.py](scripts/connect_replay.py), run it as `python connect_replay.py`.
 
 For a non-grading check, run `python scripts/connect_replay.py --practice --check` and use the practice key and token.
 
