@@ -8,6 +8,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -24,7 +25,22 @@ def now():
 
 
 def epoch(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("Deadline or receipt timestamp requires a timezone")
+    return parsed.timestamp()
+
+
+def accepted_receipt(code, receipt):
+    if code not in (200, 201) or not isinstance(receipt, dict) or receipt.get("status") != "ACCEPTED":
+        return False
+    if not isinstance(receipt.get("receipt_id"), str) or not receipt["receipt_id"].strip():
+        return False
+    try:
+        epoch(receipt["accepted_at"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+    return True
 
 
 class Agent:
@@ -35,6 +51,8 @@ class Agent:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="retrain")
+        self.evidence_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="evidence")
+        self.evidence_future = None
         self.future = None
         self.transport = transport or self.http
         self.registry = CollectorRegistry()
@@ -60,6 +78,10 @@ class Agent:
             "latest": None, "drift_detected": False, "drift_latched": False, "bias_latched": False,
             "retrain": None, "validation_failures": 0, "submission_failures": 0,
             "retrain_counts": {"promoted": 0, "rejected": 0, "failed": 0}}
+        self.s.setdefault("retrain_queue", [])
+        request = self.s["retrain"]
+        if request and request.pop("in_flight", False):
+            request["last_attempt"] = None
         seed = Path(seed)
         if not (self.root / "model_manifest.json").exists() and (seed / "model_manifest.json").exists():
             shutil.copytree(seed / "models", self.root / "models", dirs_exist_ok=True)
@@ -81,7 +103,10 @@ class Agent:
         for decision in self.s["decisions"].values():
             if decision.get("receipt"):
                 self.predictions.labels(decision["payload"]["status"]).inc()
-        self.quality.set(1)
+        self.quality.set(self.s.get("quality_ok", True))
+        if self.s["settled"]:
+            rows = sorted(self.s["settled"].values(), key=lambda row: row["target_date"])[-30:]
+            self.brier.set(np.mean([(row["probability_up"] - row["truth"]) ** 2 for row in rows]))
         self.refresh_metrics()
         self.save()
 
@@ -122,7 +147,7 @@ class Agent:
                 return r.status, json.load(r), dict(r.headers)
         except HTTPError as e:
             return e.code, {}, dict(e.headers)
-        except (URLError, TimeoutError, OSError, ValueError):
+        except (URLError, TimeoutError, OSError, HTTPException, ValueError):
             return None, None, {}
 
     def refresh_metrics(self):
@@ -140,10 +165,11 @@ class Agent:
 
     def request_retrain(self, event_id, details):
         trigger = self.event("RETRAIN_REQUESTED", "QUEUED", details, event_id)
+        request = {"trigger": trigger, "event_id": event_id, "last_attempt": None}
         if self.s["retrain"] is None:
-            self.s["retrain"] = {"trigger": trigger, "event_id": event_id, "last_attempt": None}
+            self.s["retrain"] = request
         else:
-            self.s["retrain"].setdefault("additional_triggers", []).append(trigger)
+            self.s["retrain_queue"].append(request)
         self.save()
 
     def settle(self, bars, event_id):
@@ -216,23 +242,34 @@ class Agent:
             validate(history, session["as_of"])
             self.s["history"] = history
             atomic_json(self.root / "visible_bars.json", history)
+            self.s["quality_ok"] = True
             self.quality.set(1)
             self.event("VALIDATE", "VALID", {"rows": len(bars), "snapshot": str(raw_path.relative_to(self.root)), "data_sha256": sha}, event_id)
             self.settle(history, event_id)
             reference = []
             if self.model:
                 reference_path = self.root / f"models/{self.model[1]['model_version']}-data.json"
-                reference = json.loads(reference_path.read_text())
+                try:
+                    reference = validate(json.loads(reference_path.read_text(encoding="utf-8")))
+                except (OSError, ValueError, TypeError):
+                    reference = []
+                    self.event("ERROR", "DRIFT_REFERENCE_UNAVAILABLE", {}, event_id)
             detected, drift_details = check_drift(reference, history) if reference else (False, {"result": "NO_MODEL_REFERENCE"})
             self.event("DRIFT_CHECK", "DETECTED" if detected else "CLEAR", drift_details, event_id)
-            if detected and not self.s["drift_latched"]:
-                self.request_retrain(event_id, drift_details)
+            affected = {feature for feature, measurement in drift_details.get("measurements", {}).items()
+                        if measurement["statistic"] >= drift_details["ks_threshold"] and measurement["p_value"] < drift_details["p_threshold"]}
+            previous = self.s.get("drift_features")
+            newly_affected = affected - set(previous or [])
+            if detected and (not self.s["drift_latched"] if previous is None else newly_affected):
+                self.request_retrain(event_id, drift_details | {"new_features": sorted(newly_affected)})
+            self.s["drift_features"] = sorted(affected)
             self.s["drift_latched"] = detected
             self.s["drift_detected"] = detected or self.s["bias_latched"]
         except (ValueError, TypeError, KeyError, OSError) as e:
             reason = "INVALID_DATA"
             self.validation.inc()
             self.s["validation_failures"] += 1
+            self.s["quality_ok"] = False
             self.quality.set(0)
             self.event("VALIDATE", "INVALID_DATA", {"reason": str(e), "snapshot": str(raw_path.relative_to(self.root))}, event_id)
             self.event("DRIFT_CHECK", "BLOCKED_INVALID_DATA", {"reason": "Invalid data is not statistical drift"}, event_id)
@@ -246,8 +283,12 @@ class Agent:
                 if x.isna().any().any():
                     reason = "INSUFFICIENT_DATA"
                 else:
-                    p = float(probabilities(model[0], x)[0])
-                    if not math.isfinite(p) or not 0 <= p <= 1:
+                    try:
+                        p = float(probabilities(model[0], x)[0])
+                        if not math.isfinite(p) or not 0 <= p <= 1:
+                            raise ValueError("Invalid model probability")
+                    except (ValueError, TypeError, IndexError, FloatingPointError) as error:
+                        self.event("ERROR", "INFERENCE_FAILED", {"error_type": type(error).__name__}, event_id)
                         reason, p = "MODEL_UNAVAILABLE", None
         payload = {"schema_version": "1.0", "roll_no": self.c.roll, "session_id": self.c.session,
                    "event_id": event_id, "symbol": "NVDA", "as_of": session["as_of"],
@@ -295,10 +336,12 @@ class Agent:
             self.save()
             return
         d["attempts"] += 1
+        # A crash during POST is indistinguishable from a lost accepted response.
+        d["uncertain"] = True
         self.s["latest"] = d["payload"]
         self.save()
-        code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=5 if recovering else min(5, remaining))
-        accepted = code in (200, 201) and isinstance(receipt, dict) and receipt.get("status") == "ACCEPTED" and receipt.get("receipt_id")
+        code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=2 if recovering else min(5, remaining))
+        accepted = accepted_receipt(code, receipt)
         self.append("predictions.jsonl", {"timestamp_utc": now(), "roll_no": self.c.roll,
                     "session_id": self.c.session, "event_id": d["payload"]["event_id"], "attempt_no": d["attempts"],
                     "payload": d["payload"], "http_status": code, "receipt": receipt,
@@ -320,15 +363,37 @@ class Agent:
             self.event("ERROR", "SUBMISSION_FAILED", {"http_status": code, "terminal": d["terminal"]}, d["payload"]["event_id"])
         self.save()
 
-    def flush_evidence(self, budget=2):
-        for d in list(self.s["outbox"].values()):
-            if budget <= 0:
+    def deliver_evidence(self, pending, cutoff):
+        results = []
+        for key, payload in pending:
+            remaining = cutoff - time.time()
+            if self.stop.is_set() or remaining <= 0:
                 break
-            if d["receipt"] or d["terminal"] or time.time() < d["retry_at"]:
-                continue
-            budget -= 1
-            code, receipt, headers = self.transport("POST", "/v1/agent-events", d["payload"], timeout=2)
-            ok = code in (200, 201) and isinstance(receipt, dict) and receipt.get("status") == "ACCEPTED" and receipt.get("receipt_id")
+            result = self.transport("POST", "/v1/agent-events", payload, timeout=min(2, remaining))
+            results.append((key, *result))
+            if result[0] in (401, 403, 429):
+                break
+        return results
+
+    def evidence_tick(self):
+        if self.evidence_future:
+            if not self.evidence_future.done():
+                return
+            finished, self.evidence_future = self.evidence_future, None
+            self.record_evidence(finished.result())
+        cutoff = self.s.get("evidence_deadline") or float("inf")
+        cutoff = epoch(cutoff) if isinstance(cutoff, str) else cutoff
+        if self.c.mode != "replay" or self.stop.is_set() or time.time() >= cutoff:
+            return
+        pending = [(key, d["payload"]) for key, d in self.s["outbox"].items()
+                   if not d["receipt"] and not d["terminal"] and time.time() >= d["retry_at"]][:8]
+        if pending and time.time() >= self.s.get("evidence_retry_at", 0):
+            self.evidence_future = self.evidence_pool.submit(self.deliver_evidence, pending, cutoff)
+
+    def record_evidence(self, results):
+        for key, code, receipt, headers in results:
+            d = self.s["outbox"][key]
+            ok = accepted_receipt(code, receipt)
             self.append("agent_receipts.jsonl", {"payload": d["payload"], "http_status": code,
                         "receipt": receipt, "timestamp_utc": now(), "error": None if ok else "No accepted evidence receipt"})
             if ok:
@@ -336,8 +401,11 @@ class Agent:
             else:
                 d["terminal"] = code is not None and 400 <= code < 500 and code not in (408, 429)
                 d["retry_at"] = self.retry_time(headers)
+                if code == 429:
+                    self.s["evidence_retry_at"] = d["retry_at"]
                 if code in (401, 403):
                     self.s["state"] = "AUTH_ERROR"
+        if results:
             self.save()
         self.refresh_metrics()
 
@@ -345,6 +413,7 @@ class Agent:
         if self.future and self.future.done():
             request = self.s["retrain"]
             event_id = request["event_id"]
+            request["in_flight"] = False
             try:
                 candidate = self.future.result()
                 self.event("TRAIN", "COMPLETE", candidate[1], event_id)
@@ -361,25 +430,47 @@ class Agent:
                     self.event("REJECT", "INCUMBENT_RETAINED", candidate[1], event_id)
                 self.retrains.labels(outcome).inc()
                 self.s["retrain_counts"][outcome] += 1
-                self.s["retrain"] = None
+                queue = self.s["retrain_queue"]
+                self.s["retrain"] = queue.pop(0) if queue else None
             except Blocked as e:
                 self.event("TRAIN", "BLOCKED_INSUFFICIENT_LABELS", {"reason": str(e), "trigger_evidence_id": request["trigger"]}, event_id)
             except Exception as e:
                 self.retrains.labels("failed").inc()
                 self.s["retrain_counts"]["failed"] += 1
-                self.event("ERROR", "TRAIN_FAILED_INCUMBENT_RETAINED", {"error_type": type(e).__name__}, event_id)
+                request["failures"] = request.get("failures", 0) + 1
+                wait = min(300, 15 * 2 ** min(5, request["failures"] - 1))
+                request.update(last_attempt=None, retry_at=time.time() + wait)
+                self.event("ERROR", "TRAIN_FAILED_INCUMBENT_RETAINED", {"error_type": type(e).__name__,
+                           "trigger_evidence_id": request["trigger"], "retry_in_seconds": wait}, event_id)
             self.future = None
             self.save()
         request = self.s["retrain"]
-        if request and not self.future and not self.stop.is_set():
+        if request and not self.future and not self.stop.is_set() and time.time() >= request.get("retry_at", 0):
+            if self.model and self.model[1].get("trigger_evidence_id") == request["trigger"]:
+                # The atomic serving pointer may already have advanced before a process crash.
+                self.retrains.labels("promoted").inc()
+                self.s["retrain_counts"]["promoted"] += 1
+                queue = self.s["retrain_queue"]
+                self.s["retrain"] = queue.pop(0) if queue else None
+                self.event("PROMOTE", "RECOVERED_SERVING", {"new": self.model[1],
+                           "verified_serving_hash": self.model[1]["model_sha256"]}, request["event_id"])
+                self.refresh_metrics()
+                return
             version = digest(self.s["history"])
             if version != request["last_attempt"]:
-                request["last_attempt"] = version
+                request.update(last_attempt=version, in_flight=True)
                 self.save()
                 self.event("TRAIN", "STARTED", {"trigger_evidence_id": request["trigger"], "data_sha256": version,
                            "label_cutoff": self.s["history"][-1]["date"]}, request["event_id"])
                 self.future = self.pool.submit(train, copy.deepcopy(self.s["history"]), self.root, self.model, request["trigger"])
         self.refresh_metrics()
+
+    def recover_receipt(self, skip=None):
+        for key, decision in self.s["decisions"].items():
+            if (key != skip and decision.get("uncertain") and not decision["terminal"]
+                    and not decision["receipt"] and time.time() >= decision["retry_at"]):
+                self.submit(key, recover=True)
+                break
 
     def tick(self):
         try:
@@ -402,9 +493,18 @@ class Agent:
             self.event("ERROR", "SESSION_IDENTITY_MISMATCH")
             return self.c.poll
         phase = session.get("phase")
+        if phase not in {"WAITING", "OPEN", "CLOSED", "FINISHED"} or session.get("mode") != "REPLAY":
+            self.event("ERROR", "INVALID_SESSION_CONTRACT")
+            return self.c.poll
         seconds = session.get("poll_seconds")
         poll = float(seconds) if isinstance(seconds, (int, float)) and math.isfinite(seconds) and seconds > 0 else self.c.poll
         self.s["state"] = phase
+        if session.get("evidence_deadline_utc"):
+            epoch(session["evidence_deadline_utc"])
+            self.s["evidence_deadline"] = session["evidence_deadline_utc"]
+        if phase == "FINISHED" and not self.s.get("evidence_deadline"):
+            self.s["evidence_deadline"] = time.time() + 600
+        key = None
         if phase == "OPEN":
             event_id = session.get("event_id")
             if not isinstance(event_id, str) or not event_id or not all(session.get(k) for k in ("as_of", "next_session", "deadline_utc")):
@@ -428,9 +528,6 @@ class Agent:
             if key in self.s["decisions"]:
                 self.submit(key, recover=True)
         elif phase == "FINISHED":
-            for key, decision in self.s["decisions"].items():
-                if decision.get("uncertain"):
-                    self.submit(key, recover=True)
             if not self.s.get("final_settled"):
                 code, snapshot, headers = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
                 if code != 200:
@@ -449,30 +546,35 @@ class Agent:
                         self.s["final_settled"] = True
                     except (ValueError, KeyError, TypeError):
                         self.event("ERROR", "INVALID_FINAL_SNAPSHOT")
-            self.s["evidence_deadline"] = session.get("evidence_deadline_utc") or self.s.get("evidence_deadline") or (datetime.now(timezone.utc).timestamp() + 600)
+        if self.s["state"] != "AUTH_ERROR":
+            self.recover_receipt(skip=key)
         self.training_tick()
         self.save()
-        self.flush_evidence(budget=10 if phase == "FINISHED" else 2)
         return poll
 
     def run(self):
         while not self.stop.is_set():
             try:
-                if self.s["state"] == "FINISHED" and self.s.get("final_settled"):
+                phase = self.s["state"]
+                if phase == "COMPLETE":
+                    return
+                deadline = self.s.get("evidence_deadline")
+                cutoff = epoch(deadline) if isinstance(deadline, str) else deadline
+                if phase == "FINISHED" and cutoff and time.time() >= cutoff:
+                    self.evidence_tick()  # Record completed delivery results; the cutoff prevents new sends.
+                    self.s["state"] = "COMPLETE"
+                    self.save()
+                    return
+                if phase == "FINISHED" and self.s.get("final_settled"):
+                    self.recover_receipt()
                     self.training_tick()
-                    deadline = self.s["evidence_deadline"]
-                    if time.time() < (epoch(deadline) if isinstance(deadline, str) else deadline):
-                        self.flush_evidence(20)
-                    else:
-                        self.s["state"] = "COMPLETE"
-                        self.save()
-                        return
                     wait = self.c.poll
                 else:
                     wait = self.tick()
-                    if self.s["state"] in {"AUTH_ERROR", "CONFIG_ERROR"}:
-                        self.save()
-                        return
+                if self.s["state"] in {"AUTH_ERROR", "CONFIG_ERROR"}:
+                    self.save()
+                    return
+                self.evidence_tick()
             except Exception as e:
                 self.event("ERROR", "RECOVERABLE_LOOP_ERROR", {"error_type": type(e).__name__})
                 wait = self.c.poll
@@ -481,5 +583,7 @@ class Agent:
     def close(self):
         self.stop.set()
         self.pool.shutdown(wait=True)
+        self.evidence_pool.shutdown(wait=True)
+        self.evidence_tick()
         self.training_tick()
         self.save()

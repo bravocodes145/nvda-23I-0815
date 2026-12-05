@@ -1,4 +1,5 @@
 import os
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,7 +23,7 @@ class Config:
                 os.getenv("MARKET_API_URL", "").rstrip("/"), os.getenv("MARKET_API_TOKEN", ""),
                 os.getenv("SESSION_ID", ""), float(os.getenv("POLL_SECONDS", "5")),
                 int(os.getenv("BARS_LIMIT", "750")))
-        if not c.roll or c.mode not in {"offline", "replay"} or c.poll <= 0 or not 1 <= c.limit <= 1500:
+        if not c.roll or c.mode not in {"offline", "replay"} or not math.isfinite(c.poll) or c.poll <= 0 or not 1 <= c.limit <= 1500:
             raise ValueError("ROLL_NO, DATA_MODE, positive POLL_SECONDS and BARS_LIMIT 1..1500 required")
         if c.mode == "replay" and (not c.url or not c.token or not c.session):
             raise ValueError("Replay requires MARKET_API_URL, MARKET_API_TOKEN and SESSION_ID")

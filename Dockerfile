@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 --create-home app && mkdir /evidence && chown app /evidence
 COPY src src
 COPY tests tests
+COPY pytest.ini .
 COPY data /data
 COPY evidence /app/evidence
 RUN ln -s /data /app/data && chown -R app /app

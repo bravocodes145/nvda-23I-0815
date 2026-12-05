@@ -1,0 +1,240 @@
+{
+  "scope": "Offline historical data only. The comparison did not select or change the serving model.",
+  "timestamp_utc": "2026-12-05T06:44:57.672158+00:00",
+  "source_commit": "935d902f578758d3868c4a8c24bc241001d638a8",
+  "source_extraction": {
+    "file": "all_stocks_5yr.csv",
+    "sha256": "6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf",
+    "nvda_rows": 1259
+  },
+  "snapshots": [
+    {
+      "dvc_pointer": "data/initial.csv.dvc",
+      "dvc_revision": "c2ceba9",
+      "csv_md5": "f32b1ed34ecbc4787e2d0c68a832aa33",
+      "data_sha256": "501d201cfb20d7fe6a8f0883b915ca9e7e047ed69ef785295cb0806dc49d6b27",
+      "rows": 900,
+      "model_sha256": "4ff6c4acce7de6fb2edd996b9db6c02333b80838afd9449fd414cad72968303c",
+      "mlflow_run": "86d3e2d87964483baf713de4e387c6b0",
+      "model_version": "nvda-198e3e188fc1",
+      "evaluation_start": "2016-03-07",
+      "last_label_available": "2016-09-02",
+      "held_out": {
+        "accuracy": 0.5793650793650794,
+        "balanced_accuracy": 0.47596153846153844,
+        "brier": 0.2468945709828653,
+        "log_loss": 0.6869326312746344,
+        "coverage": 1.0,
+        "n": 126
+      },
+      "causal_baseline": {
+        "accuracy": 0.6190476190476191,
+        "balanced_accuracy": 0.5,
+        "brier": 0.24126102292768956,
+        "log_loss": 0.6760989132780939,
+        "coverage": 1.0,
+        "n": 126
+      },
+      "brier_skill": -0.023350427627359505,
+      "timing": {
+        "fit_seconds": 0.045251700000335404,
+        "batch_predict_ms_per_row": 0.006150000004593508,
+        "artifact_load_seconds": 0.001389500000186672
+      },
+      "feature_and_prediction_invariant_under_future_perturbation": true,
+      "deployed_artifact_refit_reproduces_probabilities": true
+    },
+    {
+      "dvc_pointer": "data/nvda.csv.dvc",
+      "dvc_revision": "d0f21d1",
+      "csv_md5": "17eca3c1eff911c0870caa6cc8b5cf2d",
+      "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+      "rows": 1259,
+      "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+      "mlflow_run": "bb35fc7298924a619c694501a42b4418",
+      "model_version": "nvda-707f20b8c975",
+      "evaluation_start": "2017-08-08",
+      "last_label_available": "2018-02-07",
+      "held_out": {
+        "accuracy": 0.5714285714285714,
+        "balanced_accuracy": 0.5,
+        "brier": 0.2447047487024305,
+        "log_loss": 0.6825153177631271,
+        "coverage": 1.0,
+        "n": 126
+      },
+      "causal_baseline": {
+        "accuracy": 0.5555555555555556,
+        "balanced_accuracy": 0.4861111111111111,
+        "brier": 0.24954144620811286,
+        "log_loss": 0.6923923272689186,
+        "coverage": 1.0,
+        "n": 126
+      },
+      "brier_skill": 0.019382341407321313,
+      "timing": {
+        "fit_seconds": 0.006935200000043551,
+        "batch_predict_ms_per_row": 0.008063492064788338,
+        "artifact_load_seconds": 0.0016722999998819432
+      },
+      "feature_and_prediction_invariant_under_future_perturbation": true,
+      "deployed_artifact_refit_reproduces_probabilities": true
+    }
+  ],
+  "walk_forward_before_final_holdout": {
+    "folds": [
+      {
+        "fit_rows": 733,
+        "fit_labels_visible_through": "2016-02-05",
+        "first_forecast": "2016-02-05",
+        "last_forecast": "2016-08-04",
+        "last_label_visible": "2016-08-05",
+        "metrics": {
+          "causal_baseline": {
+            "accuracy": 0.6349206349206349,
+            "balanced_accuracy": 0.5,
+            "brier": 0.23660273368606705,
+            "log_loss": 0.666333862134382,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "fixed_logistic": {
+            "accuracy": 0.5714285714285714,
+            "balanced_accuracy": 0.4915760869565217,
+            "brier": 0.2473672106242429,
+            "log_loss": 0.6878795092542412,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "constrained_boosting": {
+            "accuracy": 0.5476190476190477,
+            "balanced_accuracy": 0.45434782608695656,
+            "brier": 0.24695424158116566,
+            "log_loss": 0.6870432084297621,
+            "coverage": 1.0,
+            "n": 126
+          }
+        },
+        "timing": {
+          "fixed_logistic": {
+            "fit_seconds": 0.006363899999996647,
+            "batch_predict_ms_per_row": 0.004701587306679733
+          },
+          "constrained_boosting": {
+            "fit_seconds": 0.08572989999993297,
+            "batch_predict_ms_per_row": 0.007488888889109524
+          }
+        }
+      },
+      {
+        "fit_rows": 859,
+        "fit_labels_visible_through": "2016-08-05",
+        "first_forecast": "2016-08-05",
+        "last_forecast": "2017-02-03",
+        "last_label_visible": "2017-02-06",
+        "metrics": {
+          "causal_baseline": {
+            "accuracy": 0.5,
+            "balanced_accuracy": 0.4702517162471396,
+            "brier": 0.25665784832451505,
+            "log_loss": 0.7070354837788659,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "fixed_logistic": {
+            "accuracy": 0.5476190476190477,
+            "balanced_accuracy": 0.5,
+            "brier": 0.24787585613511598,
+            "log_loss": 0.6889371918807601,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "constrained_boosting": {
+            "accuracy": 0.5476190476190477,
+            "balanced_accuracy": 0.5,
+            "brier": 0.25031436656124467,
+            "log_loss": 0.6938063381032821,
+            "coverage": 1.0,
+            "n": 126
+          }
+        },
+        "timing": {
+          "fixed_logistic": {
+            "fit_seconds": 0.0051644999994096,
+            "batch_predict_ms_per_row": 0.009442857144821327
+          },
+          "constrained_boosting": {
+            "fit_seconds": 0.03978759999972681,
+            "batch_predict_ms_per_row": 0.007451587299285512
+          }
+        }
+      },
+      {
+        "fit_rows": 985,
+        "fit_labels_visible_through": "2017-02-06",
+        "first_forecast": "2017-02-06",
+        "last_forecast": "2017-08-04",
+        "last_label_visible": "2017-08-07",
+        "metrics": {
+          "causal_baseline": {
+            "accuracy": 0.5158730158730159,
+            "balanced_accuracy": 0.4857142857142857,
+            "brier": 0.2524779541446208,
+            "log_loss": 0.6983441089499665,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "fixed_logistic": {
+            "accuracy": 0.5555555555555556,
+            "balanced_accuracy": 0.5,
+            "brier": 0.24572033227687687,
+            "log_loss": 0.6845456262463468,
+            "coverage": 1.0,
+            "n": 126
+          },
+          "constrained_boosting": {
+            "accuracy": 0.5555555555555556,
+            "balanced_accuracy": 0.5,
+            "brier": 0.24834190478165102,
+            "log_loss": 0.6898326390985011,
+            "coverage": 1.0,
+            "n": 126
+          }
+        },
+        "timing": {
+          "fixed_logistic": {
+            "fit_seconds": 0.004313299999921583,
+            "batch_predict_ms_per_row": 0.005441269841246558
+          },
+          "constrained_boosting": {
+            "fit_seconds": 0.04111399999965215,
+            "batch_predict_ms_per_row": 0.007547619047510948
+          }
+        }
+      }
+    ],
+    "mean_metrics": {
+      "causal_baseline": {
+        "brier": 0.2485795120517343,
+        "log_loss": 0.6905711516210714,
+        "accuracy": 0.5502645502645502,
+        "balanced_accuracy": 0.4853220006538084,
+        "coverage": 1.0
+      },
+      "fixed_logistic": {
+        "brier": 0.24698779967874526,
+        "log_loss": 0.6871207757937827,
+        "accuracy": 0.5582010582010583,
+        "balanced_accuracy": 0.49719202898550724,
+        "coverage": 1.0
+      },
+      "constrained_boosting": {
+        "brier": 0.24853683764135379,
+        "log_loss": 0.6902273952105151,
+        "accuracy": 0.5502645502645503,
+        "balanced_accuracy": 0.4847826086956522,
+        "coverage": 1.0
+      }
+    }
+  }
+}

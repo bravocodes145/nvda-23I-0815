@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 from datetime import date
 from pathlib import Path
 
@@ -31,7 +32,11 @@ def validate(bars, as_of=None):
             raise ValueError("Dates must be ISO, unique and ascending")
         previous = d
         for k in FIELDS[1:]:
-            if isinstance(r[k], bool) or not isinstance(r[k], (int, float)) or not np.isfinite(r[k]):
+            try:
+                valid = type(r[k]) in (int, float) and math.isfinite(r[k])
+            except OverflowError:
+                valid = False
+            if not valid:
                 raise ValueError(f"Nonfinite or nonnumeric {k}")
         if not (0 < r["low"] <= min(r["open"], r["close"]) <= max(r["open"], r["close"]) <= r["high"]):
             raise ValueError("Invalid positive OHLC ordering")
@@ -54,7 +59,7 @@ def read_csv(path):
 
 def features(bars):
     df = pd.DataFrame(bars)
-    close, volume = df.close, df.volume
+    close, volume = df.close.astype(float), df.volume.astype(float)
     ret = close.pct_change(fill_method=None)
     x = pd.DataFrame({"return1": ret, "return5": close.pct_change(5, fill_method=None),
                       "return10": close.pct_change(10, fill_method=None),

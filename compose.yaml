@@ -9,14 +9,22 @@ services:
     build: .
     image: ghcr.io/bravocodes145/nvda-23i-0815:${IMAGE_TAG:-local}
     restart: unless-stopped
-    env_file: .env
     environment:
+      ROLL_NO: ${ROLL_NO:?Set ROLL_NO in .env}
+      DATA_MODE: ${DATA_MODE:-offline}
+      DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+      EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      POLL_SECONDS: ${POLL_SECONDS:-5}
+      BARS_LIMIT: ${BARS_LIMIT:-750}
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports: ["${API_PORT:-8000}:8000"]
     volumes: ["app-evidence:/evidence"]
     depends_on:
       mlflow:
-        condition: service_healthy
+        condition: service_started
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging: *logging

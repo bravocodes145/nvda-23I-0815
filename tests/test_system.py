@@ -1,5 +1,6 @@
 import copy
 import json
+import threading
 import time
 from datetime import date, timedelta, datetime, timezone
 from pathlib import Path
@@ -65,6 +66,7 @@ def test_supplied_data_is_nvda_only():
 
 
 @pytest.mark.parametrize("field,value", [("close", None), ("close", float("nan")), ("volume", -1),
+                                           ("close", float("inf")), ("volume", 10**500), ("open", "120.0"),
                                            ("volume", 1.5), ("open", True), ("low", 0), ("high", 0)])
 def test_rejects_unsafe_data(bars, field, value):
     bars[-1][field] = value
@@ -79,6 +81,20 @@ def test_duplicate_future_and_unsorted_dates(bars):
         validate(bars, bars[-2]["date"])
     with pytest.raises(ValueError):
         validate(list(reversed(bars)))
+
+
+@pytest.mark.parametrize("change", [lambda row: row.pop("open"), lambda row: row.update(extra=1),
+                                    lambda row: row.update(date="2020-02-30")])
+def test_rejects_malformed_schema_and_dates(bars, change):
+    change(bars[-1])
+    with pytest.raises(ValueError):
+        validate(bars)
+
+
+def test_large_representable_volume_has_numeric_features(bars):
+    bars[-1]["volume"] = 10**25
+    assert validate(bars)
+    assert np.isfinite(features(bars).tail(1).to_numpy()).all()
 
 
 def test_last_row_unlabeled_and_features_causal(bars):
@@ -355,6 +371,59 @@ def test_finished_settles_final_label_and_evidence(config, bars):
     a.tick()
     assert a.s["final_settled"]
     assert len(a.s["settled"]) == 1
+    a.evidence_tick()
+    a.evidence_future.result(timeout=5)
+    a.evidence_tick()
     assert all(d["receipt"] for d in a.s["outbox"].values())
     assert (Path(config.evidence) / "agent_receipts.jsonl").exists()
+    a.close()
+
+
+def test_stalled_evidence_does_not_block_new_forecast(config, bars):
+    config.mode = "replay"
+    stalled, release = threading.Event(), threading.Event()
+    def transport(method, path, payload=None, timeout=5):
+        if path == "/v1/agent-events":
+            stalled.set()
+            assert release.wait(5)
+        return accepted(method, path, payload, timeout)
+    a = Agent(config, transport)
+    try:
+        a.event("ERROR", "SIMULATED_EVIDENCE_DELAY")
+        a.evidence_tick()
+        assert stalled.wait(2)
+        event = session(bars)
+        a.process(event, snap(bars, event))
+        assert a.s["last_receipt_id"] == "local-e1"
+        assert not a.evidence_future.done()
+    finally:
+        release.set()
+        a.close()
+
+
+def test_training_resumes_after_block_and_interrupted_worker(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    short_event = session(bars[:10])
+    a.process(short_event, snap(bars[:10], short_event))
+    if a.s["retrain"] is None:
+        a.request_retrain(short_event["event_id"], {"reason": "test drift alert"})
+    request = a.s["retrain"]
+    a.training_tick()
+    with pytest.raises(Blocked):
+        a.future.result(timeout=15)
+    a.training_tick()
+    assert a.future is None and a.s["retrain"]["trigger"] == request["trigger"]
+    # Reproduce a durable worker-start record whose process died before fitting.
+    request["in_flight"] = True
+    a.close()
+    a = Agent(config, accepted)
+    assert a.s["retrain"]["last_attempt"] is None
+    full_event = session(bars, "e2")
+    a.process(full_event, snap(bars, full_event))
+    a.training_tick()
+    candidate = a.future.result(timeout=120)
+    a.training_tick()
+    assert candidate[1]["trigger_evidence_id"] == request["trigger"]
+    assert sum(a.s["retrain_counts"].values()) == 1
     a.close()
