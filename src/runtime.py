@@ -82,9 +82,12 @@ class Agent:
         request = self.s["retrain"]
         if request and request.pop("in_flight", False):
             request["last_attempt"] = None
+        self.log_interrupted_predictions()
         seed = Path(seed)
         if not (self.root / "model_manifest.json").exists() and (seed / "model_manifest.json").exists():
             shutil.copytree(seed / "models", self.root / "models", dirs_exist_ok=True)
+            if (seed / "previous_model_manifest.json").exists():
+                shutil.copyfile(seed / "previous_model_manifest.json", self.root / "previous_model_manifest.json")
             shutil.copyfile(seed / "model_manifest.json", self.root / "model_manifest.json")
         self.model = None
         try:
@@ -135,6 +138,32 @@ class Agent:
                 self.save()
             self.append("agent_events.jsonl", row)
             return evidence_id if self.c.mode == "replay" else uuid.uuid4().hex
+
+    def log_prediction_attempt(self, decision, code, receipt, error):
+        self.append("predictions.jsonl", {"timestamp_utc": decision.get("attempt_started_at", now()),
+                    "roll_no": self.c.roll, "session_id": self.c.session,
+                    "event_id": decision["payload"]["event_id"], "attempt_no": decision["attempts"],
+                    "payload": decision["payload"], "http_status": code, "receipt": receipt, "error": error})
+
+    def log_interrupted_predictions(self):
+        interrupted = [d for d in self.s["decisions"].values() if d.get("attempt_started_at")]
+        if not interrupted:
+            return
+        path = self.root / "predictions.jsonl"
+        logged = set()
+        if path.exists():
+            with path.open(encoding="utf-8") as lines:
+                for line in lines:
+                    try:
+                        row = json.loads(line)
+                        logged.add((row["session_id"], row["event_id"], row["attempt_no"]))
+                    except (ValueError, KeyError):
+                        continue  # An interrupted append may leave a partial line.
+        for decision in interrupted:
+            key = (self.c.session, decision["payload"]["event_id"], decision["attempts"])
+            if key not in logged:
+                self.log_prediction_attempt(decision, None, None, "Process interrupted before recording response")
+            decision.pop("attempt_started_at")
 
     def http(self, method, path, payload=None, timeout=5):
         if self.c.mode != "replay":
@@ -316,7 +345,8 @@ class Agent:
     def retry_time(headers):
         value = next((v for k, v in headers.items() if k.lower() == "retry-after"), "1")
         try:
-            return time.time() + max(1, float(value))
+            seconds = float(value)
+            return time.time() + (max(1, seconds) if math.isfinite(seconds) else 1)
         except ValueError:
             from email.utils import parsedate_to_datetime
             try:
@@ -336,16 +366,15 @@ class Agent:
             self.save()
             return
         d["attempts"] += 1
+        d["attempt_started_at"] = now()
         # A crash during POST is indistinguishable from a lost accepted response.
         d["uncertain"] = True
         self.s["latest"] = d["payload"]
         self.save()
         code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=2 if recovering else min(5, remaining))
         accepted = accepted_receipt(code, receipt)
-        self.append("predictions.jsonl", {"timestamp_utc": now(), "roll_no": self.c.roll,
-                    "session_id": self.c.session, "event_id": d["payload"]["event_id"], "attempt_no": d["attempts"],
-                    "payload": d["payload"], "http_status": code, "receipt": receipt,
-                    "error": None if accepted else "No accepted central receipt"})
+        self.log_prediction_attempt(d, code, receipt, None if accepted else "No accepted central receipt")
+        d.pop("attempt_started_at")
         if accepted:
             d["uncertain"] = False
             d["receipt"] = receipt

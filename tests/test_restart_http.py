@@ -278,5 +278,8 @@ def test_accepted_prediction_and_evidence_recovered_after_real_process_kill(tmp_
     prediction_log = (tmp_path / "predictions.jsonl").read_text(encoding="utf-8")
     evidence_log = (tmp_path / "agent_receipts.jsonl").read_text(encoding="utf-8")
     assert "fixture-token" not in prediction_log + evidence_log
-    assert any(json.loads(line)["receipt"] == received["receipt"] for line in prediction_log.splitlines())
+    first, second = [json.loads(line) for line in prediction_log.splitlines()]
+    assert first["attempt_no"] == 1 and first["http_status"] is None and first["error"]
+    assert second["attempt_no"] == 2 and second["receipt"] == received["receipt"]
+    assert first["payload"] == second["payload"]
     assert any(json.loads(line)["receipt"] == evidence["receipt"] for line in evidence_log.splitlines())

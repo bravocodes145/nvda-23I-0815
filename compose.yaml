@@ -20,6 +20,8 @@ services:
       POLL_SECONDS: ${POLL_SECONDS:-5}
       BARS_LIMIT: ${BARS_LIMIT:-750}
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_HTTP_REQUEST_TIMEOUT: "10"
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "2"
     ports: ["${API_PORT:-8000}:8000"]
     volumes: ["app-evidence:/evidence"]
     depends_on:

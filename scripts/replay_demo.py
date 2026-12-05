@@ -25,8 +25,9 @@ def main():
         bars.append({"date": day.isoformat(), "open": opening, "close": close,
                      "low": min(opening, close) * 0.99, "high": max(opening, close) * 1.01,
                      "volume": 2000000000 + i * 10000})
-    state = {"index": 0, "predictions": {}, "evidence": {}, "requests": []}
-    starts = [len(bars) - 3, len(bars) - 2, len(bars) - 1]
+    state = {"index": 0, "predictions": {}, "evidence": {}, "requests": [], "deadlines": {},
+             "accepted_at": {}, "conflicts": 0, "deadline_failures": 0}
+    starts = list(range(len(bars) - 4, len(bars)))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -45,13 +46,17 @@ def main():
                 return self.reply(401, {})
             state["requests"].append(self.path)
             i = state["index"]
-            n = starts[i] if i < 3 else len(bars)
-            event = f"local-event-{i}" if i < 3 else None
+            opened = i < len(starts)
+            n = starts[i] if opened else len(bars)
+            event = f"local-event-{i}" if opened else None
+            waiting_for_promotion = i == 3 and not a.s["retrain_counts"]["promoted"]
             if self.path == "/v1/session":
+                phase = "CLOSED" if waiting_for_promotion else "OPEN" if opened else "FINISHED"
+                deadline = state["deadlines"].setdefault(event, time.time() + 60) if phase == "OPEN" else None
                 self.reply(200, {"session_id": "local-http-demo", "symbol": "NVDA", "mode": "REPLAY",
-                    "phase": "OPEN" if i < 3 else "FINISHED", "as_of": bars[n - 1]["date"],
-                    "next_session": bars[n]["date"] if i < 3 else None, "event_id": event,
-                    "deadline_utc": datetime.fromtimestamp(time.time() + 60, timezone.utc).isoformat() if i < 3 else None,
+                    "phase": phase, "as_of": bars[n - 1]["date"],
+                    "next_session": bars[n]["date"] if opened else None, "event_id": event,
+                    "deadline_utc": datetime.fromtimestamp(deadline, timezone.utc).isoformat() if deadline else None,
                     "poll_seconds": 0.1, "evidence_deadline_utc": datetime.fromtimestamp(time.time() + 600, timezone.utc).isoformat()})
             elif self.path.startswith("/v1/bars?"):
                 rows = copy.deepcopy(bars[max(0, n - 750):n])
@@ -69,8 +74,15 @@ def main():
             collection = state["predictions"] if self.path == "/v1/predictions" else state["evidence"]
             key = p["event_id"] if self.path == "/v1/predictions" else p["evidence_id"]
             if key in collection and collection[key] != p:
+                state["conflicts"] += 1
                 return self.reply(409, {})
             existing = key in collection
+            accepted_at = time.time()
+            if self.path == "/v1/predictions" and not existing:
+                if accepted_at >= state["deadlines"].get(key, 0):
+                    state["deadline_failures"] += 1
+                    return self.reply(409, {})
+                state["accepted_at"][key] = accepted_at
             collection[key] = p
             if self.path == "/v1/predictions" and not existing:
                 state["index"] += 1
@@ -98,14 +110,21 @@ def main():
     worker.join(timeout=10)
     a.close()
     server.shutdown()
-    assert len(state["predictions"]) == 3, state["predictions"]
+    assert len(state["predictions"]) == 4, state["predictions"]
     assert state["predictions"]["local-event-1"]["reason_code"] == "INVALID_DATA"
     assert state["predictions"]["local-event-2"]["status"] == "PREDICTED"
     assert a.s["final_settled"]
     assert any(v["action"] == "RETRAIN_REQUESTED" for v in state["evidence"].values())
     assert any(v["action"] in ("PROMOTE", "REJECT") for v in state["evidence"].values())
+    assert state["predictions"]["local-event-3"]["model_sha256"] == a.model[1]["model_sha256"]
+    assert state["predictions"]["local-event-3"]["status"] == "PREDICTED"
+    assert state["predictions"]["local-event-3"]["model_sha256"] != state["predictions"]["local-event-0"]["model_sha256"]
+    assert state["deadline_failures"] == state["conflicts"] == 0
     report = {"scope": "LOCAL HTTP FIXTURE ONLY; no instructor calls or receipts", "runtime_path": directory,
               "predictions": state["predictions"], "evidence_records": len(state["evidence"]),
+              "valid_events_predicted": 3, "valid_events_total": 3,
+              "deadline_failures": state["deadline_failures"], "conflicting_retries": state["conflicts"],
+              "minimum_submission_margin_seconds": min(state["deadlines"][event] - t for event, t in state["accepted_at"].items()),
               "final_settled": a.s["final_settled"], "retrain_counts": a.s["retrain_counts"],
               "serving_model": a.model[1], "authenticated_http_requests": len(state["requests"])}
     atomic_json("evidence/local-http-demo.json", report)
@@ -114,7 +133,7 @@ def main():
         out = Path("evidence/local-replay")
         out.mkdir(exist_ok=True)
         shutil.copyfile(Path(directory) / filename, out / filename)
-    print(json.dumps({"accepted_test_decisions": 3, "retrain_counts": a.s["retrain_counts"],
+    print(json.dumps({"accepted_test_decisions": 4, "retrain_counts": a.s["retrain_counts"],
                       "evidence": "evidence/local-http-demo.json"}))
 
 

@@ -30,6 +30,16 @@ Only the inspection API and read-only Grafana dashboard need public ingress. Pro
 
 ## Debugging and verification reflection
 
+### Production audit
+
+The replay controller records a prediction attempt as uncertain before its network call. The process-kill test verifies the original envelope survives and receives the original receipt after CLOSED. The same rule applies when a newer event opens. Transport failures and malformed receipts are ambiguous, while authentication, contract, and conflict errors are terminal for the attempted payload. `accepted_at` and a nonempty receipt identifier are required before incrementing the accepted counter.
+
+The listener submits a new forecast before scheduling its independent evidence sender. The sender uses one bounded worker and never holds the state lock during HTTP. The main thread records its results durably. The instructor's evidence cutoff is separate from prediction deadlines, so evidence continues during final-bars outages and after the final label is settled. Retry-After throttles rate-limited deliveries.
+
+Distribution episodes track newly affected features and performance bias separately. Sustained detection is one episode and distinct new episodes queue durable requests. A blocked candidate retains its triggering evidence and waits for changed visible data. Worker interruption clears the unfinished attempt on startup. Transient training errors back off and retry the same data. The last verified model remains available through a tracking outage. Compose starts inference while MLflow becomes ready and limits MLflow request time and retries. Model family, thresholds and quality gate remain fixed.
+
+The independent walk-forward audit compares regularized logistic regression with a constrained boosting candidate before the final holdout. Mean Brier scores were 0.24699 and 0.24854, with 0.24858 for the causal baseline. The held-out 126 predictions reproduce Brier 0.24470 versus 0.24954, log loss 0.68252 versus 0.69239, and 57.14% accuracy. Future perturbations preserve historical features and predictions. These measurements support keeping the original artifact and carry limited evidence about a new regime.
+
 The first runtime suite found a shutdown bug: a pending drift request tried scheduling a new future after its executor had closed. A stop guard fixes it without discarding the durable request. An evidence fixture assumed all event IDs were non-null; session-level events require null, so the fixture was corrected. The first CI run passed tests but found the ignored .env missing on a fresh checkout; CI now creates it from the example before Compose validation. A later reversal test incorrectly assumed rejection must exceed absolute Brier 0.30; measured rejection instead came from the stricter baseline-relative gate, and the assertion now checks the actual criterion. These failures show why generated code and infrastructure sizing were tested rather than accepted from configuration alone. Real HTTP fixtures demonstrate automatic promotion; a real degraded candidate test demonstrates rejection while preserving the serving hash. Lost-receipt recovery after a closed event reuses the exact persisted payload.
 
 ## Evidence and limitations

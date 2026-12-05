@@ -1,0 +1,58 @@
+{
+  "timestamp_utc": "2026-12-05T06:50:39.543322+00:00",
+  "isolated_fixture": true,
+  "invalid_decision": {
+    "schema_version": "1.0",
+    "roll_no": "23I-0815",
+    "session_id": "isolated-monitoring-drill",
+    "event_id": "invalid",
+    "symbol": "NVDA",
+    "as_of": "2018-02-07",
+    "target_date": "2018-02-08",
+    "status": "ABSTAINED",
+    "direction": null,
+    "probability_up": null,
+    "model_version": "nvda-707f20b8c975",
+    "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+    "trained_through": "2018-02-07",
+    "data_sha256": "750cc33084778d618c82008df3a445c13732b652b00821594a57dfb14d3ecaf5",
+    "drift_detected": false,
+    "reason_code": "INVALID_DATA"
+  },
+  "corrected_decision": {
+    "schema_version": "1.0",
+    "roll_no": "23I-0815",
+    "session_id": "isolated-monitoring-drill",
+    "event_id": "repaired",
+    "symbol": "NVDA",
+    "as_of": "2018-02-08",
+    "target_date": "2018-02-09",
+    "status": "PREDICTED",
+    "direction": "UP",
+    "probability_up": 0.5482227074576969,
+    "model_version": "nvda-707f20b8c975",
+    "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+    "trained_through": "2018-02-07",
+    "data_sha256": "3b69084ee559e0a282cc6f06f1538a0556d375fdc81096701f9ab479463e1fa7",
+    "drift_detected": true,
+    "reason_code": "OK"
+  },
+  "prometheus_firing_alert": {
+    "labels": {
+      "alertname": "NVDADataQualityFailure",
+      "instance": "app:8000",
+      "job": "nvda",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "NVDA input failed validation; agent abstains and preserves snapshot"
+    },
+    "state": "firing",
+    "activeAt": "2026-12-05T06:50:04.169990439Z",
+    "value": "0e+00"
+  },
+  "alert_cleared": true,
+  "slack_successful_notifications": 3,
+  "slack_failures": 0,
+  "drill_app_image": "ghcr.io/bravocodes145/nvda-23i-0815:sha-935d902f578758d3868c4a8c24bc241001d638a8"
+}

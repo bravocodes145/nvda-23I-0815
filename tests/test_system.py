@@ -427,3 +427,37 @@ def test_training_resumes_after_block_and_interrupted_worker(config, bars):
     assert candidate[1]["trigger_evidence_id"] == request["trigger"]
     assert sum(a.s["retrain_counts"].values()) == 1
     a.close()
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+def test_transient_gateway_failure_recovers_same_envelope(config, bars, status):
+    config.mode = "replay"
+    a = Agent(config, lambda *args, **kwargs: (status, {}, {}))
+    event = session(bars)
+    a.process(event, snap(bars, event))
+    decision = a.s["decisions"]["local-test:e1"]
+    assert not decision["terminal"] and not decision["receipt"]
+    original = copy.deepcopy(decision["payload"])
+    a.transport = accepted
+    decision["retry_at"] = 0
+    a.submit("local-test:e1")
+    assert decision["receipt"] and decision["payload"] == original
+    a.close()
+
+
+def test_matured_bias_requires_labels_and_queues_distinct_drift(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    a.request_retrain("feature-shift", {"feature": "return1"})
+    for i, (current, target) in enumerate(zip(bars[:30], bars[1:31])):
+        y = target["close"] > current["close"]
+        a.s["decisions"][str(i)] = {"receipt": {"status": "ACCEPTED"}, "baseline": 0.5,
+            "payload": {"status": "PREDICTED", "as_of": current["date"], "target_date": target["date"],
+                        "probability_up": 0.05 if y else 0.95}}
+    a.settle(bars[:30], "twenty-nine")
+    assert len(a.s["settled"]) == 29 and not a.s["bias_latched"]
+    a.settle(bars[:31], "thirtieth")
+    a.settle(bars[:31], "repeated")
+    assert a.s["bias_latched"] and a.s["retrain"]["event_id"] == "feature-shift"
+    assert [item["event_id"] for item in a.s["retrain_queue"]] == ["thirtieth"]
+    a.close()

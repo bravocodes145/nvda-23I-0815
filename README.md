@@ -49,6 +49,17 @@ The offline train command reproduces the fixed chronological protocol from `/dat
 
 For native development: `python -m pip install -r requirements.txt`, then `python -m pytest -q`. `python -m src.cli bootstrap` recreates the two initial chronological experiments. Application and tracking state are separate from source.
 
+Evaluator commands from a fresh checkout after `python -m dvc pull`:
+
+```sh
+python -m scripts.audit_model --output model-audit.json
+python -m pytest -q tests/test_restart_http.py
+python -m scripts.replay_demo
+python scripts/verify.py
+```
+
+The model audit independently restores lineage, checks the two model hashes and MLflow runs, replicates historical scores, and compares two models on earlier walk-forward folds. The restart test kills the real server while a separate loopback fixture withholds accepted responses. The replay demo exercises abstention, repair, retraining and an accepted prediction from the promoted model. [AUDIT.md](AUDIT.md) maps the instructor criteria to commands and evidence.
+
 ## Replay configuration
 
 Save the instructor's details privately in `.env`:

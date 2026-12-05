@@ -1,6 +1,6 @@
 {
   "scope": "LOCAL HTTP FIXTURE ONLY; no instructor calls or receipts",
-  "runtime_path": "E:\\mlops-activity\\nvda-23I-0815\\runtime\\http-demo\\run-plt5wezi",
+  "runtime_path": "E:\\mlops-activity\\nvda-23I-0815\\runtime\\http-demo\\run-wrvjyf0v",
   "predictions": {
     "local-event-0": {
       "schema_version": "1.0",
@@ -8,15 +8,15 @@
       "session_id": "local-http-demo",
       "event_id": "local-event-0",
       "symbol": "NVDA",
-      "as_of": "2018-04-11",
-      "target_date": "2018-04-12",
+      "as_of": "2018-04-10",
+      "target_date": "2018-04-11",
       "status": "PREDICTED",
       "direction": "UP",
-      "probability_up": 0.6107931872922077,
+      "probability_up": 0.5950086419219779,
       "model_version": "nvda-707f20b8c975",
       "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
       "trained_through": "2018-02-07",
-      "data_sha256": "14db0767edb5318f71def8251f986bb5d8c6ec573e250d46912f5c9580393b71",
+      "data_sha256": "fc7704e4377ab1913cef3ea27ecbb31873423b8febbbbf24307343e5e45c1854",
       "drift_detected": true,
       "reason_code": "OK"
     },
@@ -26,15 +26,15 @@
       "session_id": "local-http-demo",
       "event_id": "local-event-1",
       "symbol": "NVDA",
-      "as_of": "2018-04-12",
-      "target_date": "2018-04-13",
+      "as_of": "2018-04-11",
+      "target_date": "2018-04-12",
       "status": "ABSTAINED",
       "direction": null,
       "probability_up": null,
       "model_version": "nvda-707f20b8c975",
       "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
       "trained_through": "2018-02-07",
-      "data_sha256": "a37e861c07af78ef3c4c81ec52f59d440a7090e0e83da3b3ac728bc15d058b29",
+      "data_sha256": "6eaf26d24579e8b0938714c96c5cdc75b2246f31038c8d208046220f4c9b5441",
       "drift_detected": true,
       "reason_code": "INVALID_DATA"
     },
@@ -44,20 +44,43 @@
       "session_id": "local-http-demo",
       "event_id": "local-event-2",
       "symbol": "NVDA",
+      "as_of": "2018-04-12",
+      "target_date": "2018-04-13",
+      "status": "PREDICTED",
+      "direction": "UP",
+      "probability_up": 0.5950086419242091,
+      "model_version": "nvda-707f20b8c975",
+      "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
+      "trained_through": "2018-02-07",
+      "data_sha256": "2d00dfaf50934bf5c0ff0cf8ba94d81181de0ba374f0c83f818c3a6896591d5b",
+      "drift_detected": true,
+      "reason_code": "OK"
+    },
+    "local-event-3": {
+      "schema_version": "1.0",
+      "roll_no": "23I-0815",
+      "session_id": "local-http-demo",
+      "event_id": "local-event-3",
+      "symbol": "NVDA",
       "as_of": "2018-04-13",
       "target_date": "2018-04-16",
       "status": "PREDICTED",
       "direction": "UP",
-      "probability_up": 0.6107931872939983,
-      "model_version": "nvda-707f20b8c975",
-      "model_sha256": "828b41ba1e8dae9aa9ed3928f04c338cadd7c29aa578e599963711a535e0c752",
-      "trained_through": "2018-02-07",
+      "probability_up": 0.6102288524425757,
+      "model_version": "nvda-2843733b8f89",
+      "model_sha256": "2cb3133461ad6a2d51e79b8437ca3ba410745929cf256ebb761ac0da079dc67c",
+      "trained_through": "2018-04-10",
       "data_sha256": "f7579ec8890ec67575e64f230f8d013b9ff7bda22737c33f495da01b06d9e33b",
       "drift_detected": true,
       "reason_code": "OK"
     }
   },
-  "evidence_records": 22,
+  "evidence_records": 28,
+  "valid_events_predicted": 3,
+  "valid_events_total": 3,
+  "deadline_failures": 0,
+  "conflicting_retries": 0,
+  "minimum_submission_margin_seconds": 59.67777156829834,
   "final_settled": true,
   "retrain_counts": {
     "promoted": 1,
@@ -65,31 +88,31 @@
     "failed": 0
   },
   "serving_model": {
-    "model_version": "nvda-787a2a0dabd1",
-    "trained_through": "2018-04-11",
-    "data_sha256": "a9553d4e977c015c17d2f5ae8e11c3819014c4682ea57da5038704dbed3fd832",
-    "data_version": "a9553d4e977c015c17d2f5ae8e11c3819014c4682ea57da5038704dbed3fd832",
-    "rows": 1304,
+    "model_version": "nvda-2843733b8f89",
+    "trained_through": "2018-04-10",
+    "data_sha256": "b850b88e7deb15fd5e8f710912b4741eb309300141eeaf9adf90b63fbcd21f93",
+    "data_version": "b850b88e7deb15fd5e8f710912b4741eb309300141eeaf9adf90b63fbcd21f93",
+    "rows": 1303,
     "validation": {
-      "accuracy": 0.5,
+      "accuracy": 0.5116279069767442,
       "balanced_accuracy": 0.5,
-      "brier": 0.2506586151787975,
+      "brier": 0.2482781141097146,
       "coverage": 1.0,
-      "n": 44
+      "n": 43
     },
     "baseline": {
-      "accuracy": 0.5,
+      "accuracy": 0.5116279069767442,
       "balanced_accuracy": 0.5,
-      "brier": 0.2575252525252525,
+      "brier": 0.25689922480620153,
       "coverage": 1.0,
-      "n": 44
+      "n": 43
     },
     "incumbent": {
-      "accuracy": 0.5,
+      "accuracy": 0.5116279069767442,
       "balanced_accuracy": 0.5,
-      "brier": 0.2507777678705312,
+      "brier": 0.24837643028701248,
       "coverage": 1.0,
-      "n": 44
+      "n": 43
     },
     "evaluation_start": "2018-02-08",
     "evaluation_fit_label_cutoff": "2018-02-08",
@@ -99,7 +122,7 @@
       "brier_tolerance": 0.02,
       "minimum_evaluation": 30
     },
-    "trigger_evidence_id": "5eaaa4ffc38b4889b2fb3136aad15711",
+    "trigger_evidence_id": "393474739cbb4d6f8477bca26ab34343",
     "features": [
       "return1",
       "return5",
@@ -110,9 +133,9 @@
       "volume_ratio",
       "volume_change"
     ],
-    "model_path": "models/nvda-787a2a0dabd1.joblib",
-    "mlflow_run_id": "4d6b0c35848547eb9c43ae8cb8606171",
-    "model_sha256": "a16cd2e02d9555294e3f5da9ae9ff04d2040be07597672c4b2a01e5e93fe382e"
+    "model_path": "models/nvda-2843733b8f89.joblib",
+    "mlflow_run_id": "b28030d1cf914c5a93997fc7f0f91794",
+    "model_sha256": "2cb3133461ad6a2d51e79b8437ca3ba410745929cf256ebb761ac0da079dc67c"
   },
-  "authenticated_http_requests": 8
+  "authenticated_http_requests": 39
 }
