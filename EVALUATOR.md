@@ -15,7 +15,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Set a unique local `GRAFANA_ADMIN_PASSWORD` in `.env`. Add `IMAGE_TAG=sha-c4c309c12ec49a4e645eacde940e360395d89645` to select the exact hosted runtime image. Keep `DATA_MODE=offline` and leave the replay and Slack values blank. Then run:
+Set a unique local `GRAFANA_ADMIN_PASSWORD` in `.env`. Add `IMAGE_TAG=sha-01296d019c32d027a2b0a053efa45fff392784f9` to select the exact hosted runtime image. Keep `DATA_MODE=offline` and leave the replay and Slack values blank. Then run:
 
 ```sh
 docker compose config --quiet
@@ -82,7 +82,7 @@ For a non-grading check, run `python scripts/connect_replay.py --practice --chec
 
 ## Release identity
 
-- Running source and image tag `c4c309c12ec49a4e645eacde940e360395d89645`.
-- Image digest `ghcr.io/bravocodes145/nvda-23i-0815@sha256:131811a09c36c4ddd3dac38c777a282925dfe30d0410533e800a6bd741ae834c`.
+- Running source and image tag `01296d019c32d027a2b0a053efa45fff392784f9`.
+- Image digest `ghcr.io/bravocodes145/nvda-23i-0815@sha256:ba88312aa4224a824cb9a5ea5112e6c61956999b60cd8ab20511933a0f9bc572`.
 - Serving artifact `nvda-707f20b8c975`. SHA-256 and tracking lineage are in [the model manifest](evidence/model_manifest.json).
-- [Successful release workflow](https://github.com/bravocodes145/nvda-23I-0815/actions/runs/47491685579). The submission commit adds evaluator documentation and evidence to this runtime.
+- [Successful release workflow](https://github.com/bravocodes145/nvda-23I-0815/actions/runs/47498646967). The earlier clean-run artifact documents the preceding release. The [volume-skew replay](evidence/volume-skew-replay.json) documents the updated quality gate behavior.
