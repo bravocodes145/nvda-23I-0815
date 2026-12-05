@@ -1,0 +1,25 @@
+name: nvda-market-practice
+services:
+  app:
+    image: ghcr.io/bravocodes145/nvda-23i-0815:${IMAGE_TAG:?Set frozen image tag}
+    restart: unless-stopped
+    environment:
+      ROLL_NO: "23I-0815"
+      DATA_MODE: ${DATA_MODE:-offline}
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      EVIDENCE_PATH: /evidence
+      DATASET_PATH: /data/nvda.csv
+      POLL_SECONDS: "1"
+    ports: ["127.0.0.1:18000:8000"]
+    volumes: ["practice-evidence:/evidence"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  practice-evidence:

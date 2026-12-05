@@ -49,6 +49,8 @@ During the scheduled replay, open the [instructor setup window](https://13-239-2
 
 The setup window accepts the instructor's base URL with or without a trailing `/v1`. AWS must be able to reach it over HTTPS. Once a replay is configured, connection changes require the deployment operator so the browser cannot interrupt an active session.
 
+The [practice window](https://13-239-232-157.sslip.io/demo/) uses a separate app, volume and [demo API](https://13-239-232-157.sslip.io/demo-market/v1/session). Use the demo setup key, token and session ID supplied privately by the operator. All demo submissions and receipts are labeled `DEMO_ONLY`. The instructor window supports any public HTTPS host implementing the course's four replay endpoints. A data-only quote provider needs an adapter that also implements the session and submission endpoints.
+
 To reproduce the setup service on the AWS host, configure `REPLAY_SETUP_ORIGIN` and the SHA-256 hash of a strong private access key as `REPLAY_SETUP_KEY_SHA256` in `/opt/nvda/replay-setup/setup.env` (mode `0600`). Then run `bash deploy/install-replay-setup.sh <operations-commit>` on the host. The installer reads the grading image from the existing deployment and publishes the window through Caddy on TCP 443.
 
 | Evaluator task | Access needed |

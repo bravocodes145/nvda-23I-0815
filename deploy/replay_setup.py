@@ -46,6 +46,13 @@ def public_target(value):
 
 
 def check_session(base, token, session):
+    origin = os.getenv("REPLAY_SETUP_ORIGIN", "")
+    demo = os.getenv("REPLAY_SETUP_DEMO_URL", "")
+    candidate = base.rstrip("/").removesuffix("/v1")
+    if demo and candidate != demo:
+        raise SetupError("This practice window accepts only its demo Market API URL.")
+    if not demo and origin and candidate.lower().startswith(origin.lower() + "/demo-market"):
+        raise SetupError("Open the practice window to connect the demo Market API.")
     url, addresses = public_target(base)
     path = url.path.rstrip("/").removesuffix("/v1")
     for address in dict.fromkeys(addr[4][0] for addr in addresses):
@@ -147,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, "Page not found.")
         nonce = secrets.token_urlsafe(24)
         page = Path(__file__).with_name("replay_setup.html").read_text(encoding="utf-8")
+        if os.getenv("REPLAY_SETUP_DEMO_URL"):
+            page = page.replace("23I-0815 · Rayyan Qamar Hashmi", "Practice deployment · Demo receipts only")
         self.reply(200, page.replace("PAGE_NONCE", nonce), "text/html; charset=utf-8", nonce)
 
     def do_POST(self):
@@ -180,4 +189,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not re.fullmatch(r"[a-f0-9]{64}", os.environ["REPLAY_SETUP_KEY_SHA256"]):
         raise ValueError("A private instructor setup key hash is required")
-    ThreadingHTTPServer(("127.0.0.1", 8086), Handler).serve_forever()
+    ROOT = Path(os.getenv("REPLAY_SETUP_ROOT", str(ROOT)))
+    ThreadingHTTPServer(("127.0.0.1", int(os.getenv("REPLAY_SETUP_PORT", "8086"))), Handler).serve_forever()

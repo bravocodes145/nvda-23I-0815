@@ -9,6 +9,24 @@
 			disable_http_challenge
 		}
 	}
+	redir /demo /demo/ 308
+	@demo_setup path /demo/ /demo/connect
+	handle @demo_setup {
+		uri strip_prefix /demo
+		request_body {
+			max_size 6144
+		}
+		reverse_proxy 127.0.0.1:18086
+	}
+	handle_path /demo-market/* {
+		request_body {
+			max_size 256000
+		}
+		reverse_proxy 127.0.0.1:18087
+	}
+	handle_path /demo/* {
+		reverse_proxy 127.0.0.1:18000
+	}
 	@setup path / /connect
 	handle @setup {
 		request_body {

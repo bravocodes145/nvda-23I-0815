@@ -34,8 +34,8 @@
   <p>23I-0815 · Rayyan Qamar Hashmi</p>
   <button type="button" id="open-dialog">Connect Market API</button>
   <nav aria-label="Deployment">
-    <a href="/docs">API documentation</a>
-    <a href="/agent/status">Agent status</a>
+    <a href="docs">API documentation</a>
+    <a href="agent/status">Agent status</a>
     <a href="http://13.239.232.157:3000/d/nvda-operations">Grafana</a>
   </nav>
 </main>
@@ -43,7 +43,7 @@
   <button id="close-dialog" type="button" aria-label="Close">×</button>
   <h2 id="heading">Connect Market API</h2>
   <p>Paste the public HTTPS URL of the instructor’s replay API.</p>
-  <form id="connect" method="post" action="/connect" autocomplete="off">
+  <form id="connect" method="post" action="connect" autocomplete="off">
     <label for="url">Market API URL</label>
     <input id="url" name="MARKET_API_URL" type="url" placeholder="https://market-api.example.edu" maxlength="1500" required autofocus>
     <label for="key">Instructor setup key</label>
@@ -80,7 +80,7 @@
     status.dataset.error = 'false';
     status.textContent = 'Checking the session and starting the replay listener…';
     try {
-      const response = await fetch('/connect', {
+      const response = await fetch('connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.value },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),

@@ -18,6 +18,16 @@ def test_rejects_nonpublic_market_url(url):
         setup.public_target(url)
 
 
+def test_demo_market_cannot_be_used_by_grading_window(monkeypatch):
+    origin = "https://portal.example.test"
+    monkeypatch.setenv("REPLAY_SETUP_ORIGIN", origin)
+    with pytest.raises(setup.SetupError, match="practice window"):
+        setup.check_session(origin + "/demo-market/v1/", "token", "session")
+    monkeypatch.setenv("REPLAY_SETUP_DEMO_URL", origin + "/demo-market")
+    with pytest.raises(setup.SetupError, match="demo Market API URL"):
+        setup.check_session("https://other.example.test", "token", "session")
+
+
 @pytest.mark.parametrize("restart_fails", [False, True])
 def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkeypatch, restart_fails):
     root = tmp_path / "repo"
