@@ -1,0 +1,265 @@
+import copy
+import json
+import time
+from datetime import date, timedelta, datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from src.api import create_app
+from src.config import Config
+from src.data import canonical, digest, features, labeled, merge_history, read_csv, validate
+from src.model import Blocked, gate, load, promote, train
+from src.runtime import Agent
+
+
+@pytest.fixture
+def bars():
+    rng = np.random.default_rng(42)
+    rows = []
+    close = 100.0
+    for i in range(320):
+        opening = close
+        close *= float(np.exp(rng.normal(0.001, 0.02)))
+        rows.append({"date": (date(2020, 1, 1) + timedelta(days=i)).isoformat(),
+                     "open": opening, "high": max(opening, close) * 1.01,
+                     "low": min(opening, close) * 0.99, "close": close,
+                     "volume": int(rng.integers(10000, 30000))})
+    return rows
+
+
+@pytest.fixture
+def config(tmp_path):
+    return Config(roll="23I-0815", mode="offline", dataset="data/nvda.csv", evidence=str(tmp_path),
+                  url="http://localhost:9999", token="test-private-token", session="local-test", poll=0.01)
+
+
+def session(bars, event="e1"):
+    return {"session_id": "local-test", "symbol": "NVDA", "mode": "REPLAY", "phase": "OPEN",
+            "event_id": event, "as_of": bars[-1]["date"],
+            "next_session": (date.fromisoformat(bars[-1]["date"]) + timedelta(days=1)).isoformat(),
+            "deadline_utc": datetime.fromtimestamp(time.time() + 60, timezone.utc).isoformat(), "poll_seconds": 0.01}
+
+
+def snap(bars, s):
+    return {k: s[k] for k in ("session_id", "event_id", "as_of")} | {"bars": bars}
+
+
+def accepted(method, path, payload=None, timeout=5):
+    return 201, {"status": "ACCEPTED", "receipt_id": "local-" + (payload.get("event_id") or "evidence"),
+                 "accepted_at": "2026-12-05T00:00:00Z"}, {}
+
+
+def test_supplied_data_is_nvda_only():
+    rows = read_csv("data/nvda.csv")
+    assert len(rows) == 1259
+    assert rows[0]["date"] == "2013-02-08"
+    assert rows[-1]["date"] == "2018-02-07"
+
+
+@pytest.mark.parametrize("field,value", [("close", None), ("close", float("nan")), ("volume", -1),
+                                           ("volume", 1.5), ("open", True), ("low", 0), ("high", 0)])
+def test_rejects_unsafe_data(bars, field, value):
+    bars[-1][field] = value
+    with pytest.raises((ValueError, TypeError)):
+        validate(bars)
+
+
+def test_duplicate_future_and_unsorted_dates(bars):
+    with pytest.raises(ValueError):
+        validate(bars + [bars[-1]])
+    with pytest.raises(ValueError):
+        validate(bars, bars[-2]["date"])
+    with pytest.raises(ValueError):
+        validate(list(reversed(bars)))
+
+
+def test_last_row_unlabeled_and_features_causal(bars):
+    x = features(bars)
+    _, y, indexes = labeled(bars)
+    assert indexes[-1] == len(bars) - 2
+    assert len(y) == len(bars) - 21
+    changed = copy.deepcopy(bars)
+    changed[-1]["close"] *= 10
+    assert features(changed).iloc[:-1].equals(x.iloc[:-1])
+
+
+def test_authoritative_repairs_do_not_append_duplicates(bars):
+    correction = copy.deepcopy(bars[200:])
+    correction[0]["volume"] = 0
+    merged = merge_history(bars, correction)
+    assert len(merged) == len(bars)
+    assert merged[200]["volume"] == 0
+    assert validate(merged)
+    assert digest(bars) != digest(merged)
+    assert canonical(bars) == canonical(list(reversed(bars)))
+
+
+def test_prediction_contract_and_duplicate_restart(config, bars):
+    config.mode = "replay"
+    calls = []
+    def transport(method, path, payload=None, timeout=5):
+        calls.append((path, copy.deepcopy(payload)))
+        return accepted(method, path, payload, timeout)
+    a = Agent(config, transport)
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    p = a.s["latest"]
+    assert p["status"] == "PREDICTED"
+    assert 0 <= p["probability_up"] <= 1
+    assert p["direction"] == ("UP" if p["probability_up"] > 0.5 else "DOWN")
+    assert p["data_sha256"] == digest(bars)
+    assert p["trained_through"] <= p["as_of"]
+    assert len(p["model_sha256"]) == 64
+    a.process(s, snap(bars, s))
+    a.close()
+    b = Agent(config, transport)
+    b.process(s, snap(bars, s))
+    assert len([p for p in calls if p[0] == "/v1/predictions"]) == 1
+    assert b.s["last_receipt_id"] == "local-e1"
+    assert config.token not in "".join(p.read_text() for p in Path(config.evidence).glob("*.jsonl"))
+    b.close()
+
+
+def test_timeout_retry_preserves_exact_payload(config, bars):
+    config.mode = "replay"
+    sent = []
+    def transport(method, path, payload=None, timeout=5):
+        sent.append(copy.deepcopy(payload))
+        if len(sent) == 1:
+            return None, None, {}
+        return accepted(method, path, payload, timeout)
+    a = Agent(config, transport)
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    key = "local-test:e1"
+    assert not a.s["decisions"][key]["receipt"]
+    a.close()
+    b = Agent(config, transport)
+    b.s["decisions"][key]["retry_at"] = 0
+    b.submit(key)
+    assert sent[0] == sent[1]
+    assert b.s["decisions"][key]["receipt"]
+    b.close()
+
+
+def test_invalid_snapshot_abstains_and_archives(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    bars[-1]["close"] = None
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    p = a.s["latest"]
+    assert p["status"] == "ABSTAINED" and p["reason_code"] == "INVALID_DATA"
+    assert p["probability_up"] is None and p["direction"] is None
+    assert list((Path(config.evidence) / "snapshots").glob("*.json"))
+    a.close()
+
+
+def test_identity_race_discards_snapshot(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    s = session(bars)
+    wrong = snap(bars, s) | {"event_id": "different"}
+    a.process(s, wrong)
+    assert not a.s["decisions"]
+    a.close()
+
+
+@pytest.mark.parametrize("code", [401, 403, 409, 422])
+def test_contract_errors_are_terminal(config, bars, code):
+    config.mode = "replay"
+    calls = []
+    def transport(*args, **kwargs):
+        calls.append(args)
+        return code, {}, {}
+    a = Agent(config, transport)
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    a.submit("local-test:e1")
+    assert len(calls) == 1
+    assert a.s["decisions"]["local-test:e1"]["terminal"]
+    a.close()
+
+
+def test_deadline_and_retry_after(config, bars):
+    config.mode = "replay"
+    calls = []
+    def transport(*args, **kwargs):
+        calls.append(args)
+        return 429, {}, {"Retry-After": "30"}
+    a = Agent(config, transport)
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    d = a.s["decisions"]["local-test:e1"]
+    assert d["retry_at"] >= time.time() + 29
+    a.submit("local-test:e1")
+    assert len(calls) == 1
+    d["retry_at"] = 0
+    d["deadline"] = "2000-01-01T00:00:00Z"
+    a.submit("local-test:e1")
+    assert d["terminal"] and len(calls) == 1
+    a.close()
+
+
+def test_offline_never_contacts_central_and_api_contract(config):
+    from unittest.mock import patch
+    with patch("src.runtime.urlopen", side_effect=AssertionError("offline network")):
+        with TestClient(create_app(config)) as c:
+            assert c.get("/health").json() == {"status": "ok", "roll_no": "23I-0815"}
+            assert c.get("/ready").status_code == 200
+            assert c.get("/prediction/latest").status_code == 404
+            assert c.get("/agent/status").json()["state"] == "OFFLINE"
+            metrics = c.get("/metrics").text
+            for name in ("nvda_predictions_total", "nvda_data_validation_failures_total", "nvda_drift_detected",
+                         "nvda_model_retrains_total", "nvda_prediction_latency_seconds", "nvda_submission_failures_total"):
+                assert name in metrics
+
+
+def test_quality_gate_accept_reject_and_rollback(tmp_path, bars, monkeypatch):
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    candidate = train(bars[:200], tmp_path)
+    assert candidate[1]["evaluation_fit_label_cutoff"] <= candidate[1]["evaluation_start"]
+    assert promote(tmp_path, candidate)
+    first = load(tmp_path)
+    second = train(bars, tmp_path, first)
+    assert second[1]["evaluation_start"] > first[1]["trained_through"]
+    assert promote(tmp_path, second)
+    assert (tmp_path / "previous_model_manifest.json").exists()
+    bad = copy.deepcopy(second)
+    bad[1]["gate"]["passed"] = False
+    bad[1]["model_version"] = "must-not-serve"
+    assert not promote(tmp_path, bad)
+    assert load(tmp_path)[1]["model_version"] == second[1]["model_version"]
+    assert not gate({"brier": 0.4}, {"brier": 0.25})
+    with pytest.raises(Blocked):
+        train(bars, tmp_path, load(tmp_path))
+    path = tmp_path / second[1]["model_path"]
+    path.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="hash"):
+        load(tmp_path)
+
+
+def test_finished_settles_final_label_and_evidence(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    s = session(bars[:-1])
+    a.process(s, snap(bars[:-1], s))
+    final = s | {"phase": "FINISHED", "as_of": bars[-1]["date"], "event_id": None,
+                 "next_session": None, "deadline_utc": None,
+                 "evidence_deadline_utc": datetime.fromtimestamp(time.time() + 600, timezone.utc).isoformat()}
+    def transport(method, path, payload=None, timeout=5):
+        if path == "/v1/session":
+            return 200, final, {}
+        if path.startswith("/v1/bars"):
+            return 200, snap(bars, final), {}
+        return accepted(method, path, payload, timeout)
+    a.transport = transport
+    a.tick()
+    assert a.s["final_settled"]
+    assert len(a.s["settled"]) == 1
+    assert all(d["receipt"] for d in a.s["outbox"].values())
+    assert (Path(config.evidence) / "agent_receipts.jsonl").exists()
+    a.close()

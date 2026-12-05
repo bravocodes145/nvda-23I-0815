@@ -68,7 +68,10 @@ class Agent:
         try:
             self.model = load(self.root)
         except (OSError, ValueError, KeyError):
-            pass
+            try:
+                self.model = load(self.root, "previous_model_manifest.json")
+            except (OSError, ValueError, KeyError):
+                pass
         if not self.s["history"]:
             self.s["history"] = read_csv(config.dataset)
         self.validation.inc(self.s["validation_failures"])
@@ -188,7 +191,11 @@ class Agent:
         started = time.monotonic()
         name = hashlib.sha256(key.encode()).hexdigest()[:20]
         # Archive the original response before validation or history corrections.
-        atomic_json(self.root / f"snapshots/{name}.json", snapshot)
+        raw_path = self.root / f"snapshots/{name}-{uuid.uuid4().hex[:8]}.json"
+        raw_path.parent.mkdir(exist_ok=True)
+        # Preserve even nonstandard NaN values for diagnosis, while rejecting them for inference.
+        with raw_path.open("x", encoding="utf-8") as f:
+            json.dump(snapshot, f, ensure_ascii=False)
         bars = snapshot.get("bars")
         sha = None
         try:
@@ -199,7 +206,8 @@ class Agent:
         history = None
         try:
             validate(bars, session["as_of"])
-            if session["next_session"] <= session["as_of"]:
+            from datetime import date
+            if date.fromisoformat(session["next_session"]).isoformat() != session["next_session"] or session["next_session"] <= session["as_of"]:
                 raise ValueError("Target must follow as_of")
             # Never let development history after the visible cutoff enter replay.
             previous = [r for r in self.s["history"] if r["date"] <= session["as_of"]]
@@ -208,7 +216,7 @@ class Agent:
             self.s["history"] = history
             atomic_json(self.root / "visible_bars.json", history)
             self.quality.set(1)
-            self.event("VALIDATE", "VALID", {"rows": len(bars), "snapshot": f"snapshots/{name}.json", "data_sha256": sha}, event_id)
+            self.event("VALIDATE", "VALID", {"rows": len(bars), "snapshot": str(raw_path.relative_to(self.root)), "data_sha256": sha}, event_id)
             self.settle(history, event_id)
             reference = []
             if self.model:
@@ -225,7 +233,7 @@ class Agent:
             self.validation.inc()
             self.s["validation_failures"] += 1
             self.quality.set(0)
-            self.event("VALIDATE", "INVALID_DATA", {"reason": str(e), "snapshot": f"snapshots/{name}.json"}, event_id)
+            self.event("VALIDATE", "INVALID_DATA", {"reason": str(e), "snapshot": str(raw_path.relative_to(self.root))}, event_id)
             self.event("DRIFT_CHECK", "BLOCKED_INVALID_DATA", {"reason": "Invalid data is not statistical drift"}, event_id)
         model = self.model
         p = None
@@ -355,7 +363,7 @@ class Agent:
             self.future = None
             self.save()
         request = self.s["retrain"]
-        if request and not self.future:
+        if request and not self.future and not self.stop.is_set():
             version = digest(self.s["history"])
             if version != request["last_attempt"]:
                 request["last_attempt"] = version

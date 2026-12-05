@@ -1,0 +1,30 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NVDADataQualityFailure
+        expr: nvda_data_quality_ok == 0
+        labels: {severity: warning}
+        annotations:
+          summary: "NVDA input failed validation; agent abstains and preserves snapshot"
+      - alert: NVDADriftDetected
+        expr: nvda_drift_detected == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "NVDA drift or matured performance bias triggered automatic retraining"
+      - alert: NVDASubmissionFailures
+        expr: increase(nvda_submission_failures_total[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "NVDA prediction submission failed; inspect deadline and receipt logs"
+      - alert: NVDAModelUnavailable
+        expr: nvda_model_ready == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "NVDA has no verified serving model"
+      - alert: NVDAServiceDown
+        expr: up{job="nvda"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "NVDA API scrape failed"

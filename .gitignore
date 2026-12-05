@@ -9,3 +9,5 @@ runtime/
 *.pem
 *.key
 .coverage
+mlruns/
+evidence/mlflow.db

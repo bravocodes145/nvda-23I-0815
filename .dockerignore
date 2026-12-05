@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+runtime
+__pycache__
+.pytest_cache
+.dvc/cache
+dvc-storage
+evidence/mlflow.db
+evidence/mlruns
+evidence/local-replay
+evidence/mlflow-seed
+mlruns
+*.pem
+*.key

@@ -1,0 +1,35 @@
+# Engineering decisions
+
+## Dataset and causal evaluation
+
+The supplied multi-stock CSV is filtered by `Name == NVDA`, retaining the original six OHLCV fields and adjustment basis. No public market API or inferred split adjustment is used. It contains 1,259 sessions from 2013-02-08 through 2018-02-07. Data is checked before modeling: finite numeric fields, positive consistent OHLC, integer nonnegative volume, ISO increasing unique dates and a visible cutoff. Invalid replay snapshots are archived and cause an explicit abstention. They do not establish statistical drift. Current snapshots replace their covered dates, including corrections.
+
+Features use only bars through the forecast date: 1/5/10-session returns, daily range/body, trailing 20-session volatility, relative volume and log-volume change. The last row is never assigned a target. A return of zero is DOWN. Feature availability starts after 20 sessions; no backwards filling or centered windows.
+
+A fixed StandardScaler + LogisticRegression(C=0.05, seed=42) provides a CPU-friendly supervised probability. Its output receives 25% weight and the training-only UP prior 75%, clipped to [0.05,0.95]. Shrinkage limits overconfidence in a small, noisy financial sample. This is a genuine trained classifier, not hardcoded forecasts. A forest would add variance and tuning cost without established predictive benefit. No search against the held-out tail is performed.
+
+Each training run holds out the last min(126, max(30, floor(labeled_rows/5))) observations (minimum training 100). All preprocessing fits only the chronological training prefix. Training labels may use the close at the first evaluation feature date, which is already observable at that date; no later close enters fitting. Comparisons to an incumbent use only feature dates strictly after its full-data fitting cutoff. At least 30 newly matured labels are required; otherwise retraining is blocked and automatically retried when the visible data changes. Evaluation reports accuracy, balanced accuracy if both classes occur, coverage and Brier score. The comparison baseline at each date is the prior 60 matured directions, clipped to [0.05,0.95].
+
+The gate requires finite Brier <=0.30 and no more than 0.02 worse than either the causal baseline or incumbent on the same unseen evaluation dates. The 0.02 tolerance avoids replacing a useful model based on tiny sample noise while forbidding large degradation. Once accepted, the fixed estimator is refit on all currently matured labels for deployment. Reported held-out metrics remain the pre-refit evaluation, never in-sample results. Subsequent evaluations require fresh labels after that deployment cutoff. Source policy is frozen before replay; thresholds cannot be overridden by environment variables.
+
+## Drift, bias and adaptation
+
+KS tests compare the latest 30 valid feature observations with up to 252 training-reference observations for daily returns, volatility, log-volume change and volume ratio. A statistic >=0.35 and p<0.01 on any feature is actionable. The effect-size floor and conservative p threshold reduce small noisy changes and multiple-testing false alarms. The training-reference data is preserved with each immutable model. The window and thresholds are configurable source constants in src/model.py before submission freeze; runtime connection settings cannot change them during replay.
+
+Performance checks use only accepted predictions with both original and target closes now available from valid authoritative history. The last 30 matured forecasts trigger when Brier exceeds the stored causal baseline by 0.05, or mean signed probability error exceeds 0.20 in magnitude while Brier >0.28. The minimum is 30 labels. A rising actionable distribution/performance signal records a retraining request. A persistent alert is one incident; clearing and recurring creates a new incident. Every new incident queues retraining, including when another is pending. Insufficient labels preserve the pending request; changing visible data resumes it automatically.
+
+Training runs on a separate executor so polling and forecasts continue using the incumbent. A passing candidate becomes the actual serving artifact after atomic manifest replacement and hash-verified reload. A rejected/failed candidate leaves the incumbent and immutable model files intact. The previous manifest supports rollback. Ordinary forecast uncertainty never causes abstention. Unsafe inputs, insufficient features or an unavailable/past-incompatible model do.
+
+## Delivery, recovery and security
+
+One durable decision per session/event is persisted before POST. Receipt and attempt logs survive process restarts. Retries reuse the exact envelope; only a valid ACCEPTED receipt increments accepted metrics. 401/403/409/422 are terminal for that payload; transient transport/5xx/429 retry within the deadline and respect Retry-After. Sessions and snapshots must match; races cause a re-poll. Central evidence has a separate durable outbox and retry log; prediction submission precedes evidence delivery. FINISHED fetches the final released snapshot once, settles delayed labels, stops prediction polling and continues evidence delivery until its separate deadline. Offline startup makes no instructor calls.
+
+Compose uses persistent named volumes, bounded logs and one API worker (multiple workers would create competing pollers). MLflow runs and artifacts use a persistent tracking service. Application writes are serialized and atomic; this is a single-node lab design. Horizontal inference replicas require one separate elected replay worker before scaling.
+
+Only the inspection API and read-only Grafana dashboard need public ingress. Prometheus, Alertmanager and MLflow bind to loopback on the host. Replay credentials and Slack webhook live only in ignored runtime environment files. No AWS credentials enter containers. AWS uses the explicit mlops profile and ap-southeast-2 region. One free-plan-eligible t3.small with encrypted gp3 storage is sufficient for the small dataset; swap protects dependency installation peaks. No load balancer, NAT gateway, paid LLM or managed ML endpoint is required. Docker restart policies and systemd restore the service after reboot; a single host remains a failure domain.
+
+## Evidence and limitations
+
+DVC records a 900-row initial snapshot and a genuine 1,259-row expansion. The small local DVC remote is packaged in Git for credential-free fresh-clone retrieval. MLflow stores real parameters, metrics, serialized estimators, data hashes and artifacts; exported run metadata and model manifests identify the deployed version. Local synthetic replay receipts are labeled as test evidence and are never passed off as instructor receipts.
+
+Development measurements cannot guarantee private replay skill, returns, seven days of future availability or a grade. No exact next price or investment advice is produced. Slack delivery requires the user's approved webhook; the individual exercise and replay require later instructor inputs. These gaps must remain explicit until actual evidence exists.

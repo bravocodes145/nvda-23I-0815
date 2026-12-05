@@ -48,9 +48,9 @@ def gate(candidate, baseline, incumbent=None):
             and (incumbent is None or candidate["brier"] <= incumbent["brier"] + QUALITY_TOLERANCE))
 
 
-def load(root):
+def load(root, manifest_name="model_manifest.json"):
     root = Path(root)
-    manifest = json.loads((root / "model_manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((root / manifest_name).read_text(encoding="utf-8"))
     path = root / manifest["model_path"]
     if hashlib.sha256(path.read_bytes()).hexdigest() != manifest["model_sha256"]:
         raise ValueError("Model artifact hash mismatch")
@@ -127,6 +127,10 @@ def promote(root, candidate):
     root = Path(root)
     if not candidate[1]["gate"]["passed"]:
         return False
+    path = root / candidate[1]["model_path"]
+    if hashlib.sha256(path.read_bytes()).hexdigest() != candidate[1]["model_sha256"]:
+        raise ValueError("Candidate hash mismatch; incumbent retained")
+    joblib.load(path)
     manifest = root / "model_manifest.json"
     if manifest.exists():
         atomic_json(root / "previous_model_manifest.json", json.loads(manifest.read_text()))

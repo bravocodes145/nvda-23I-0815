@@ -1,0 +1,44 @@
+{
+  "model_version": "nvda-198e3e188fc1",
+  "trained_through": "2016-09-02",
+  "data_sha256": "501d201cfb20d7fe6a8f0883b915ca9e7e047ed69ef785295cb0806dc49d6b27",
+  "data_version": "501d201cfb20d7fe6a8f0883b915ca9e7e047ed69ef785295cb0806dc49d6b27",
+  "rows": 900,
+  "validation": {
+    "accuracy": 0.5793650793650794,
+    "balanced_accuracy": 0.47596153846153844,
+    "brier": 0.2468945709828653,
+    "coverage": 1.0,
+    "n": 126
+  },
+  "baseline": {
+    "accuracy": 0.6190476190476191,
+    "balanced_accuracy": 0.5,
+    "brier": 0.24126102292768956,
+    "coverage": 1.0,
+    "n": 126
+  },
+  "incumbent": null,
+  "evaluation_start": "2016-03-07",
+  "evaluation_fit_label_cutoff": "2016-03-07",
+  "gate": {
+    "passed": true,
+    "max_brier": 0.3,
+    "brier_tolerance": 0.02,
+    "minimum_evaluation": 30
+  },
+  "trigger_evidence_id": null,
+  "features": [
+    "return1",
+    "return5",
+    "return10",
+    "range",
+    "body",
+    "volatility20",
+    "volume_ratio",
+    "volume_change"
+  ],
+  "model_path": "models/nvda-198e3e188fc1.joblib",
+  "mlflow_run_id": "86d3e2d87964483baf713de4e387c6b0",
+  "model_sha256": "4ff6c4acce7de6fb2edd996b9db6c02333b80838afd9449fd414cad72968303c"
+}
