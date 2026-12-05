@@ -18,5 +18,6 @@ The images show the live application, the published workflow, the restored track
 | Initial plan, incremental commits, AI prompts and submission paths | [Engineering process](screenshots/12-process-and-submission.png) | [Plan](../PLAN.md), [decisions](../DECISIONS.md), [prompts](../prompts.jsonl) and [submission manifest](../submission.json) |
 | Public tree and reachable Git history checked for credential patterns | [Secret scan](screenshots/13-git-secret-scan.png) | [Redacted scan result](secret-scan.json) and [runtime boundaries](hosting-audit.json) |
 | Accepted counts, latency, drift and model lifecycle metrics | [Metrics exposition](screenshots/14-live-metrics.png) | [Live Prometheus text endpoint](http://13.239.232.157:8000/metrics) |
+| Instructor Market API connection window | [Live setup window](screenshots/15-instructor-setup.png) | [HTTPS deployment](https://13-239-232-157.sslip.io/) and [setup tests](../deploy/test_replay_setup.py) |
 
 Fixture receipts are labeled as local test evidence. For exact model decisions and paths, follow the links to the raw records. The configured retention date is separate from the time already observed by readiness checks.
