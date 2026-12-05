@@ -169,8 +169,10 @@ class Agent:
         if self.c.mode != "replay":
             raise RuntimeError("Central HTTP forbidden in offline mode")
         body = json.dumps(payload, allow_nan=False).encode() if payload is not None else None
-        req = Request(self.c.url + path, data=body, method=method,
-                      headers={"Authorization": "Bearer " + self.c.token, "Content-Type": "application/json"})
+        headers = {"Content-Type": "application/json"}
+        if self.c.token:
+            headers["Authorization"] = "Bearer " + self.c.token
+        req = Request(self.c.url + path, data=body, method=method, headers=headers)
         try:
             with urlopen(req, timeout=timeout) as r:
                 return r.status, json.load(r), dict(r.headers)
@@ -181,7 +183,7 @@ class Agent:
 
     def refresh_metrics(self):
         self.ready_metric.set(bool(self.model))
-        self.drift.set(self.s["drift_detected"])
+        self.drift.set(self.s.get("quality_ok", True) and self.s["drift_detected"])
         accepted = [v["payload"] for v in self.s["decisions"].values() if v.get("receipt")]
         self.coverage.set(sum(p["status"] == "PREDICTED" for p in accepted) / len(accepted) if accepted else 0)
         self.evidence_pending.set(sum(not v["receipt"] and not v["terminal"] for v in self.s["outbox"].values()))
@@ -190,7 +192,8 @@ class Agent:
         return {"roll_no": self.c.roll, "last_event_id": self.s["last_event_id"],
                 "state": self.s["state"], "last_action": self.s["last_action"],
                 "model_version": self.model[1]["model_version"] if self.model else None,
-                "drift_detected": self.s["drift_detected"], "last_receipt_id": self.s["last_receipt_id"]}
+                "drift_detected": self.s.get("quality_ok", True) and self.s["drift_detected"],
+                "data_quality_ok": self.s.get("quality_ok", True), "last_receipt_id": self.s["last_receipt_id"]}
 
     def request_retrain(self, event_id, details):
         trigger = self.event("RETRAIN_REQUESTED", "QUEUED", details, event_id)
@@ -231,6 +234,18 @@ class Agent:
         accepted = [d["payload"] for d in self.s["decisions"].values() if d.get("receipt")]
         measured["coverage"] = sum(p["status"] == "PREDICTED" for p in accepted) / len(accepted)
         atomic_json(self.root / "matured_metrics.json", details | measured)
+
+    def invalid_data(self, reason, event_id, snapshot=None):
+        self.validation.inc()
+        self.s["validation_failures"] += 1
+        self.s["quality_ok"] = False
+        self.s["drift_detected"] = False
+        self.quality.set(0)
+        details = {"reason": str(reason)}
+        if snapshot:
+            details["snapshot"] = str(snapshot.relative_to(self.root))
+        self.event("VALIDATE", "INVALID_DATA", details, event_id)
+        self.event("DRIFT_CHECK", "BLOCKED_INVALID_DATA", {"reason": "Snapshot failed data validation"}, event_id)
 
     def process(self, session, snapshot):
         event_id = session["event_id"]
@@ -285,8 +300,7 @@ class Agent:
                     self.event("ERROR", "DRIFT_REFERENCE_UNAVAILABLE", {}, event_id)
             detected, drift_details = check_drift(reference, history) if reference else (False, {"result": "NO_MODEL_REFERENCE"})
             self.event("DRIFT_CHECK", "DETECTED" if detected else "CLEAR", drift_details, event_id)
-            affected = {feature for feature, measurement in drift_details.get("measurements", {}).items()
-                        if measurement["statistic"] >= drift_details["ks_threshold"] and measurement["p_value"] < drift_details["p_threshold"]}
+            affected = set(drift_details.get("affected_features", []))
             previous = self.s.get("drift_features")
             newly_affected = affected - set(previous or [])
             if detected and (not self.s["drift_latched"] if previous is None else newly_affected):
@@ -296,12 +310,7 @@ class Agent:
             self.s["drift_detected"] = detected or self.s["bias_latched"]
         except (ValueError, TypeError, KeyError, OSError) as e:
             reason = "INVALID_DATA"
-            self.validation.inc()
-            self.s["validation_failures"] += 1
-            self.s["quality_ok"] = False
-            self.quality.set(0)
-            self.event("VALIDATE", "INVALID_DATA", {"reason": str(e), "snapshot": str(raw_path.relative_to(self.root))}, event_id)
-            self.event("DRIFT_CHECK", "BLOCKED_INVALID_DATA", {"reason": "Invalid data is not statistical drift"}, event_id)
+            self.invalid_data(e, event_id, raw_path)
         model = self.model
         p = None
         if reason == "OK":
@@ -439,6 +448,9 @@ class Agent:
         self.refresh_metrics()
 
     def training_tick(self):
+        if not self.s.get("quality_ok", True):
+            self.refresh_metrics()
+            return
         if self.future and self.future.done():
             request = self.s["retrain"]
             event_id = request["event_id"]
@@ -511,7 +523,6 @@ class Agent:
             pass
         if self.c.mode != "replay":
             return self.c.poll
-        self.training_tick()
         code, session, headers = self.transport("GET", "/v1/session", timeout=5)
         if code != 200 or not isinstance(session, dict):
             self.s["state"] = "AUTH_ERROR" if code in (401, 403) else "API_UNAVAILABLE"
@@ -571,10 +582,12 @@ class Agent:
                         history = merge_history([r for r in self.s["history"] if r["date"] <= session["as_of"]], snapshot["bars"])
                         self.s["history"] = history
                         atomic_json(self.root / "visible_bars.json", history)
+                        self.s["quality_ok"] = True
+                        self.quality.set(1)
                         self.settle(history, None)
                         self.s["final_settled"] = True
-                    except (ValueError, KeyError, TypeError):
-                        self.event("ERROR", "INVALID_FINAL_SNAPSHOT")
+                    except (ValueError, KeyError, TypeError) as exc:
+                        self.invalid_data(exc, None)
         if self.s["state"] != "AUTH_ERROR":
             self.recover_receipt(skip=key)
         self.training_tick()

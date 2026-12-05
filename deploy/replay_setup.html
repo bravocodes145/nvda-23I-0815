@@ -46,7 +46,7 @@
   <button id="close-dialog" type="button" aria-label="Close">×</button>
   <h2 id="heading">Connect Market API</h2>
   <p id="scope" class="scope">PAGE_SCOPE</p>
-  <p>Paste the public HTTPS URL of the instructor’s replay API.</p>
+  <p>Paste the instructor’s public HTTPS Market API URL. The app discovers the replay session.</p>
   <form id="connect" method="post" action="connect" autocomplete="off">
     <label for="url">Market API URL</label>
     <input id="url" name="MARKET_API_URL" type="url" placeholder="https://market-api.example.edu" maxlength="1500" required autofocus>
@@ -54,7 +54,7 @@
     <input id="key" type="password" autocomplete="off" required maxlength="128">
     <details id="credentials">
       <summary>Replay token and session ID</summary>
-      <small>Fill these in when they have not already been set on the deployment.</small>
+      <small>Enter the token only if the Market API requires one. Leave the session ID blank to discover it.</small>
       <label for="token">Market API token</label>
       <input id="token" name="MARKET_API_TOKEN" type="password" autocomplete="off" maxlength="1500">
       <label for="session">Session ID</label>
@@ -95,7 +95,7 @@
       return;
     }
     const check = event.submitter?.value === 'check';
-    const usePractice = practice || url.value.trim().replace(/\/+$/, '').replace(/\/v1$/, '') === demoUrl;
+    const usePractice = practice || url.value.trim().replace(/\/+$/, '').replace(/\/v1(?:\/session)?$/, '') === demoUrl;
     if (usePractice) scope.textContent = 'Practice deployment · Demo receipts only';
     for (const button of buttons) button.disabled = true;
     status.dataset.error = 'false';
@@ -114,7 +114,7 @@
       status.dataset.error = String(!response.ok);
       if (response.ok && !check) {
         form.reset();
-      } else if (result.message.includes('replay token and session ID')) {
+      } else if (/replay token|session ID/i.test(result.message)) {
         credentials.open = true;
       }
     } catch {

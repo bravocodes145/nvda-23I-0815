@@ -45,9 +45,9 @@ The packaged DVC remote provides both snapshots through Git over HTTPS. It requi
 
 ## Runtime credentials
 
-During the scheduled replay, open the [instructor setup window](https://13-239-232-157.sslip.io/). Paste the public HTTPS Market API URL and enter the privately shared instructor setup key. If the replay token and session ID are already configured, the URL is the only Market API value to enter. Otherwise, enter both under **Replay token and session ID**. The window verifies the NVDA session, then starts the frozen app with those settings. Use [Agent status](https://13-239-232-157.sslip.io/agent/status) to monitor the listener.
+During the scheduled replay, open the [instructor setup window](https://13-239-232-157.sslip.io/). Paste the public HTTPS Market API URL and enter the privately shared deployment setup key. The window discovers the NVDA session from the API and uses any saved bearer token. If the Market API requires a token and none is saved, it prompts for the instructor's token under **Replay token and session ID**. Use [Agent status](https://13-239-232-157.sslip.io/agent/status) to monitor the listener.
 
-The setup window accepts the instructor's base URL with or without a trailing `/v1`. AWS must be able to reach it over HTTPS. Once a replay is configured, connection changes require the deployment operator so the browser cannot interrupt an active session.
+The setup window accepts the instructor's base URL, the `/v1` URL, or the `/v1/session` URL. AWS must be able to reach it over HTTPS. Once a replay is configured, connection changes require the deployment operator so the browser cannot interrupt an active session.
 
 The [practice window](https://13-239-232-157.sslip.io/demo/) uses a separate app, volume and [demo API](https://13-239-232-157.sslip.io/demo-market/v1/session). Use the demo setup key, token and session ID supplied privately by the operator. All demo submissions and receipts are labeled `DEMO_ONLY`. The instructor window supports any public HTTPS host implementing the course's four replay endpoints. A data-only quote provider needs an adapter that also implements the session and submission endpoints.
 
@@ -61,7 +61,7 @@ To reproduce the setup service on the AWS host, configure `REPLAY_SETUP_ORIGIN` 
 | Inspect live health, model readiness, metrics or Grafana dashboard | Public read-only endpoints. |
 | Inspect the actual Slack alert messages | Join the invited Slack workspace. The redacted alert records and screenshots are also in the repository. |
 | Repeat Slack delivery to a separate channel | Use your own approved Slack webhook in your local `.env`. |
-| Perform official replay | Use the HTTPS setup window and the privately shared setup key. The instructor supplies `MARKET_API_URL`, `MARKET_API_TOKEN` and `SESSION_ID` for the registered roll number. |
+| Perform official replay | Use the HTTPS setup window and the privately shared setup key. Supply the instructor's URL and the Market API bearer token if required. The session ID is discovered unless explicitly provided. |
 
 `.env.example` contains only public defaults and placeholders. `.env` is ignored by Git and excluded from Docker build context. Put secrets directly in the local runtime environment or the designated host's restricted `.env` through its existing secure admin session. On the AWS host that file is mode `0600`. Only Alertmanager receives the Slack webhook and the app receives the replay token when configured. Keep credentials out of GitHub commits, issues, releases, comments, screenshots, logs and public Slack messages. Use `docker compose config --quiet` when validating a secret-bearing environment.
 

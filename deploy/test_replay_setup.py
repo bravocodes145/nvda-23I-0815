@@ -29,7 +29,7 @@ def test_demo_market_cannot_be_used_by_grading_window(monkeypatch):
         setup.check_session("https://other.example.test", "token", "session")
 
 
-@pytest.mark.parametrize("action", ["check", "activate", "rollback"])
+@pytest.mark.parametrize("action", ["check", "activate", "rollback", "discover"])
 def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkeypatch, action):
     root = tmp_path / "repo"
     root.mkdir()
@@ -40,10 +40,11 @@ def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkey
     monkeypatch.setattr(setup, "ROOT", root)
     expected = ("https://api.example.test/v1/", "existing-token", "replay-1")
     canonical = "https://api.example.test"
+    configured = expected[1:] if action != "discover" else ("", "")
 
     def verify(*args):
-        assert args == expected
-        return canonical
+        assert args == (expected[0], *configured)
+        return canonical, expected[2]
 
     monkeypatch.setattr(setup, "check_session", verify)
     restart_attempts = []
@@ -53,7 +54,7 @@ def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkey
         assert kwargs["env"]["IMAGE_TAG"] == "sha-" + "a" * 40
         if command[2:] == ["config", "--format", "json"]:
             return SimpleNamespace(stdout=json.dumps({"services": {"app": {"environment": {
-                "DATA_MODE": "offline", "MARKET_API_TOKEN": expected[1], "SESSION_ID": expected[2],
+                "DATA_MODE": "offline", "MARKET_API_TOKEN": configured[0], "SESSION_ID": configured[1],
             }}}}).encode())
         if command[2] == "up":
             assert command[-1] == "app"
@@ -74,6 +75,7 @@ def test_activation_preserves_configuration_and_handles_restart(tmp_path, monkey
         setup.activate({"MARKET_API_URL": expected[0]})
         assert len(restart_attempts) == 1
         assert f"MARKET_API_URL='{canonical}'" in restart_attempts[0]
+        assert f"SESSION_ID='{expected[2]}'" in restart_attempts[0]
         assert "DATA_MODE='replay'" in restart_attempts[0]
         assert "SLACK_WEBHOOK_URL=unchanged" in restart_attempts[0]
 
@@ -176,8 +178,10 @@ def test_check_session_validates_reply_over_pinned_ip(monkeypatch):
     monkeypatch.setattr(setup.socket, "create_connection", connect)
     monkeypatch.setattr(setup.ssl, "create_default_context", lambda: SimpleNamespace(
         wrap_socket=lambda raw, server_hostname: raw if server_hostname == host else None))
-    url = f"https://{host}/market/v1/"
-    assert setup.check_session(url, "fixture", "s1") == f"https://{host}/market"
+    url = f"https://{host}/market/v1/session/"
+    assert setup.check_session(url, "fixture", "s1") == (f"https://{host}/market", "s1")
     assert requests == [("GET", "/market/v1/session", {"Authorization": "Bearer fixture"})]
-    with pytest.raises(setup.SetupError, match="NVDA replay session"):
+    assert setup.check_session(url, "", "") == (f"https://{host}/market", "s1")
+    assert requests[-1] == ("GET", "/market/v1/session", {})
+    with pytest.raises(setup.SetupError, match="session ID"):
         setup.check_session(url, "fixture", "different")

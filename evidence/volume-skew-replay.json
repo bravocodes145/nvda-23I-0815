@@ -1,0 +1,38 @@
+{
+  "scope": "Isolated HTTP replay with local test receipts",
+  "volume_skewness": {
+    "current": 5.477225571234008,
+    "reference_median": 1.712935627172741,
+    "absolute_change": 3.764289944061267,
+    "threshold": 1.905250873599862,
+    "reference_windows": 223,
+    "detected": true
+  },
+  "retrain_trigger": {
+    "event_id": "local-event-0",
+    "new_features": [
+      "return1",
+      "volatility20",
+      "volume",
+      "volume_change",
+      "volume_ratio",
+      "volume_skewness"
+    ]
+  },
+  "missing_volume": {
+    "abstained": true,
+    "drift_detected": false,
+    "incumbent_retained": true,
+    "retrain_triggered": false
+  },
+  "automatic_promotion": {
+    "verified_model_version": "nvda-e874d7078ecc",
+    "verified_model_hash": "2cb3133461ad6a2d51e79b8437ca3ba410745929cf256ebb761ac0da079dc67c",
+    "mlflow_run_id": "4779ab8594ce444abd15451756f622ee",
+    "next_accepted_forecast_used_promoted_model": true
+  },
+  "accepted_decisions": 4,
+  "evidence_records": 28,
+  "deadline_failures": 0,
+  "conflicting_retries": 0
+}

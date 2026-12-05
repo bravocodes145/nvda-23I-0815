@@ -205,14 +205,60 @@ def test_missing_receipt_does_not_count_acceptance(config, bars):
 def test_invalid_snapshot_abstains_and_archives(config, bars):
     config.mode = "replay"
     a = Agent(config, accepted)
+    incumbent_hash = a.model[1]["model_sha256"]
+    a.s.update(drift_latched=True, drift_detected=True, drift_features=["volume_skewness"])
     bars[-1]["close"] = None
     s = session(bars)
     a.process(s, snap(bars, s))
     p = a.s["latest"]
     assert p["status"] == "ABSTAINED" and p["reason_code"] == "INVALID_DATA"
     assert p["probability_up"] is None and p["direction"] is None
+    assert not p["drift_detected"] and not a.status()["data_quality_ok"]
+    assert p["model_sha256"] == incumbent_hash
+    assert a.s["drift_features"] == ["volume_skewness"] and a.s["retrain"] is None
     assert list((Path(config.evidence) / "snapshots").glob("*.json"))
     a.close()
+
+
+def test_volume_skew_is_detected_when_only_volume_changes():
+    from src.model import check_drift
+
+    reference = read_csv("data/nvda.csv")
+    current = copy.deepcopy(reference)
+    current[-2]["volume"] *= 10
+    _, normal = check_drift(reference, reference)
+    detected, changed = check_drift(reference, current)
+    assert detected and "volume_skewness" in changed["affected_features"]
+    before = normal["measurements"]
+    after = changed["measurements"]
+    assert not before["volume_skewness"]["detected"]
+    assert after["return1"] == before["return1"] and after["volatility20"] == before["volatility20"]
+    assert after["volume_skewness"]["absolute_change"] > after["volume_skewness"]["threshold"]
+
+
+def test_discovered_replay_session_can_send_anonymous_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROLL_NO", "23I-0815")
+    monkeypatch.setenv("DATA_MODE", "replay")
+    monkeypatch.setenv("MARKET_API_URL", "https://market.example.test")
+    monkeypatch.setenv("SESSION_ID", "discovered")
+    monkeypatch.setenv("EVIDENCE_PATH", str(tmp_path))
+    monkeypatch.setenv("DATASET_PATH", "data/nvda.csv")
+    monkeypatch.delenv("MARKET_API_TOKEN", raising=False)
+    config = Config.env()
+    from unittest.mock import MagicMock
+
+    from src import runtime
+
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.status, response.headers = 200, {}
+    response.read.return_value = b'{"session_id":"discovered"}'
+    urlopen = MagicMock(return_value=response)
+    monkeypatch.setattr(runtime, "urlopen", urlopen)
+    agent = Agent(config)
+    assert agent.http("GET", "/v1/session")[1]["session_id"] == "discovered"
+    assert urlopen.call_args.args[0].get_header("Authorization") is None
+    agent.close()
 
 
 def test_identity_race_discards_snapshot(config, bars):
@@ -423,6 +469,17 @@ def test_training_resumes_after_block_and_interrupted_worker(config, bars):
     a.process(full_event, snap(bars, full_event))
     a.training_tick()
     candidate = a.future.result(timeout=120)
+    ready_candidate = a.future
+    incumbent = a.model[1]["model_sha256"]
+    damaged = copy.deepcopy(bars)
+    damaged[-1]["volume"] = None
+    bad_event = session(damaged, "missing-volume")
+    a.process(bad_event, snap(damaged, bad_event))
+    a.training_tick()
+    assert a.future is ready_candidate and a.model[1]["model_sha256"] == incumbent
+    assert not a.s["latest"]["drift_detected"] and not a.status()["data_quality_ok"]
+    recovered = session(bars, "quality-restored")
+    a.process(recovered, snap(bars, recovered))
     a.training_tick()
     assert candidate[1]["trigger_evidence_id"] == request["trigger"]
     assert sum(a.s["retrain_counts"].values()) == 1

@@ -33,6 +33,7 @@ def fixture_bars(path):
         rows.append({"date": day.isoformat(), "open": opening, "close": closing,
                      "low": min(opening, closing) * 0.99, "high": max(opening, closing) * 1.01,
                      "volume": 2_000_000_000 + i * 10_000})
+    rows[-EVENTS - 1]["volume"] *= 12
     return rows
 
 
@@ -122,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(422, {"error_code": "BAD_LIMIT", "message": "Use a limit from 1 through 1500."})
                 bars = rows[-limit:]
                 if index == 1:
-                    bars[-1] = {**bars[-1], "volume": -1}
+                    bars[-1] = {**bars[-1], "volume": None}
                 return self.reply(200, {"session_id": session, "event_id": event_id, "as_of": as_of, "bars": bars})
             self.reply(404, {"error_code": "NOT_FOUND", "message": "Unknown demo endpoint."})
 

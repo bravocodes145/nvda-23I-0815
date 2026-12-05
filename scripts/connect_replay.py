@@ -49,9 +49,9 @@ def main():
         if not key:
             parser.error("A setup key is required.")
         token = hidden_input("DEMO_MARKET_TOKEN" if args.practice else "MARKET_API_TOKEN",
-                             "Market API token (Enter to use the existing token): ")
+                             "Market API token (optional, press Enter to skip): ")
         session = args.session_id or os.getenv("SESSION_ID") or ("nvda-demo" if args.practice else
-                   input("Session ID (Enter to use the existing session): ").strip())
+                   input("Session ID (Enter to discover it): ").strip())
         code, message = submit(args.practice, args.check, market.strip(), session, key, token)
     except (EOFError, getpass.GetPassWarning):
         print("Use an interactive terminal or set the private credential environment variables.", file=sys.stderr)

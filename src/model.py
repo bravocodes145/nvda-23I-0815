@@ -20,8 +20,11 @@ from src.data import FEATURES, atomic_json, digest, features, labeled, validate
 MIN_TRAIN = 100
 MIN_EVAL = 30
 DRIFT_WINDOW = 30
+DRIFT_REFERENCE = 252
 DRIFT_KS = 0.35
 DRIFT_P = 0.01
+VOLUME_SKEW_DELTA = 1.0
+VOLUME_SKEW_QUANTILE = 0.975
 QUALITY_TOLERANCE = 0.02
 TRAIN_LOCK = threading.Lock()
 
@@ -138,14 +141,42 @@ def promote(root, candidate):
     return True
 
 
+def volume_skew(windows):
+    # Rescale before taking moments so even unusually large valid volumes stay finite.
+    scaled = windows / np.maximum(1, windows.max(axis=-1, keepdims=True))
+    centered = scaled - scaled.mean(axis=-1, keepdims=True)
+    variance = np.mean(centered ** 2, axis=-1)
+    third = np.mean(centered ** 3, axis=-1)
+    n = windows.shape[-1]
+    adjusted = np.sqrt(n * (n - 1)) / (n - 2)
+    return adjusted * np.divide(third, variance ** 1.5, out=np.zeros_like(variance), where=variance > 1e-24)
+
+
 def check_drift(reference, current):
     ref, cur = features(reference).dropna(), features(current).dropna()
     if len(ref) < DRIFT_WINDOW or len(cur) < DRIFT_WINDOW:
         return False, {"result": "INSUFFICIENT_DATA", "window": DRIFT_WINDOW}
     measurements = {}
-    for name in ("return1", "volatility20", "volume_change", "volume_ratio"):
-        stat = ks_2samp(ref[name].tail(252), cur[name].tail(DRIFT_WINDOW))
-        measurements[name] = {"statistic": float(stat.statistic), "p_value": float(stat.pvalue)}
-    detected = any(m["statistic"] >= DRIFT_KS and m["p_value"] < DRIFT_P for m in measurements.values())
+    reference_volume = np.array([bar["volume"] for bar in reference[-DRIFT_REFERENCE:]], dtype=float)
+    recent_volume = np.array([bar["volume"] for bar in current[-DRIFT_WINDOW:]], dtype=float)
+    pairs = [(name, ref[name].tail(DRIFT_REFERENCE), cur[name].tail(DRIFT_WINDOW))
+             for name in ("return1", "volatility20", "volume_change", "volume_ratio")]
+    pairs.append(("volume", reference_volume, recent_volume))
+    for name, reference_values, recent_values in pairs:
+        stat = ks_2samp(reference_values, recent_values)
+        measurements[name] = {"statistic": float(stat.statistic), "p_value": float(stat.pvalue),
+                              "detected": bool(stat.statistic >= DRIFT_KS and stat.pvalue < DRIFT_P)}
+    if len(reference_volume) >= 2 * DRIFT_WINDOW:
+        historical = volume_skew(np.lib.stride_tricks.sliding_window_view(reference_volume, DRIFT_WINDOW))
+        center = float(np.median(historical))
+        threshold = max(VOLUME_SKEW_DELTA, float(np.quantile(np.abs(historical - center), VOLUME_SKEW_QUANTILE)))
+        current_skew = float(volume_skew(recent_volume))
+        change = abs(current_skew - center)
+        measurements["volume_skewness"] = {"current": current_skew, "reference_median": center,
+                                           "absolute_change": change, "threshold": threshold,
+                                           "reference_windows": len(historical), "detected": change > threshold}
+    affected = [name for name, measurement in measurements.items() if measurement["detected"]]
+    detected = bool(affected)
     return detected, {"measurements": measurements, "ks_threshold": DRIFT_KS, "p_threshold": DRIFT_P,
-                      "window": DRIFT_WINDOW, "reference_window": min(252, len(ref)), "detected": detected}
+                      "window": DRIFT_WINDOW, "reference_window": len(reference_volume),
+                      "affected_features": affected, "detected": detected}

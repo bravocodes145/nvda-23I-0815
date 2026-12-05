@@ -48,23 +48,25 @@ def public_target(value):
 def check_session(base, token, session):
     origin = os.getenv("REPLAY_SETUP_ORIGIN", "")
     demo = os.getenv("REPLAY_SETUP_DEMO_URL", "")
-    candidate = base.rstrip("/").removesuffix("/v1")
+    candidate = base.rstrip("/").removesuffix("/v1/session").removesuffix("/v1")
     if demo and candidate != demo:
         raise SetupError("This practice window accepts only its demo Market API URL.")
     if not demo and origin and candidate.lower().startswith(origin.lower() + "/demo-market"):
         raise SetupError("Open the practice window to connect the demo Market API.")
-    url, addresses = public_target(base)
-    path = url.path.rstrip("/").removesuffix("/v1")
+    url, addresses = public_target(candidate)
+    path = url.path.rstrip("/")
     for address in dict.fromkeys(addr[4][0] for addr in addresses):
         conn = http.client.HTTPSConnection(url.hostname, url.port or 443, timeout=5)
         try:
             with socket.create_connection((address, url.port or 443), timeout=5) as raw:
                 conn.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=url.hostname)
-                headers = {"Authorization": "Bearer " + token}
+                headers = {"Authorization": "Bearer " + token} if token else {}
                 if demo:
                     headers["X-Replay-Preflight"] = "1"
                 conn.request("GET", path + "/v1/session", headers=headers)
                 response = conn.getresponse()
+                if response.status in (401, 403):
+                    raise SetupError("The Market API requires a valid replay token. Enter the instructor's token.")
                 if response.status != 200:
                     raise SetupError(f"Market API rejected the session check (HTTP {response.status}).")
                 data = json.loads(response.read(65537))
@@ -72,10 +74,18 @@ def check_session(base, token, session):
             continue
         finally:
             conn.close()
-        if not isinstance(data, dict) or (data.get("session_id"), data.get("symbol"), data.get("mode")) != (session, "NVDA", "REPLAY"):
+        if not isinstance(data, dict) or (data.get("symbol"), data.get("mode")) != ("NVDA", "REPLAY"):
             raise SetupError("The URL and token must identify the supplied NVDA replay session.")
-        return urlunsplit(("https", url.netloc, path, "", ""))
+        actual = data.get("session_id")
+        if not valid_config_value(actual) or (session and actual != session):
+            raise SetupError("The Market API returned a missing or mismatched session ID.")
+        return urlunsplit(("https", url.netloc, path, "", "")), actual
     raise SetupError("AWS could not reach the Market API over HTTPS.")
+
+
+def valid_config_value(value):
+    return (isinstance(value, str) and re.fullmatch(r"[\x21-\x7e]{1,1500}", value)
+            and "'" not in value and "\\" not in value)
 
 
 def replace_env(path, data):
@@ -109,11 +119,11 @@ def activate(fields, check_only=False):
     values = {key: fields.get(key, "").strip() if key in fields else "" for key in CONFIG}
     for key in CONFIG[1:]:
         values[key] = values[key] or active.get(key, "")
-    if not all(values.values()):
-        raise SetupError("Enter the Market API URL, replay token and session ID.")
-    if any(not re.fullmatch(r"[\x21-\x7e]{1,1500}", val) or "'" in val or "\\" in val for val in values.values()):
+    if not values["MARKET_API_URL"]:
+        raise SetupError("Enter the Market API URL.")
+    if any(val and not valid_config_value(val) for val in values.values()):
         raise SetupError("Connection values contain unsupported characters.")
-    values["MARKET_API_URL"] = check_session(*(values[key] for key in CONFIG))
+    values["MARKET_API_URL"], values["SESSION_ID"] = check_session(*(values[key] for key in CONFIG))
     if check_only:
         return
     values["DATA_MODE"] = "replay"

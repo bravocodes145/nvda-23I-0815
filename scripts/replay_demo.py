@@ -28,6 +28,7 @@ def main():
     state = {"index": 0, "predictions": {}, "evidence": {}, "requests": [], "deadlines": {},
              "accepted_at": {}, "conflicts": 0, "deadline_failures": 0}
     starts = list(range(len(bars) - 4, len(bars)))
+    bars[starts[0] - 1]["volume"] *= 12
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -61,7 +62,7 @@ def main():
             elif self.path.startswith("/v1/bars?"):
                 rows = copy.deepcopy(bars[max(0, n - 750):n])
                 if i == 1:
-                    rows[-1]["volume"] = -1
+                    rows[-1]["volume"] = None
                 self.reply(200, {"session_id": "local-http-demo", "event_id": event,
                                  "as_of": bars[n - 1]["date"], "bars": rows})
             else:
@@ -111,10 +112,16 @@ def main():
     a.close()
     server.shutdown()
     assert len(state["predictions"]) == 4, state["predictions"]
-    assert state["predictions"]["local-event-1"]["reason_code"] == "INVALID_DATA"
+    invalid = state["predictions"]["local-event-1"]
+    assert invalid["reason_code"] == "INVALID_DATA" and not invalid["drift_detected"]
+    assert invalid["model_sha256"] == state["predictions"]["local-event-0"]["model_sha256"]
     assert state["predictions"]["local-event-2"]["status"] == "PREDICTED"
     assert a.s["final_settled"]
-    assert any(v["action"] == "RETRAIN_REQUESTED" for v in state["evidence"].values())
+    triggers = [v for v in state["evidence"].values()
+                if v["action"] == "RETRAIN_REQUESTED" and v["event_id"] == "local-event-0"]
+    assert any("volume_skewness" in v["details"]["new_features"] for v in triggers)
+    assert not any(v["action"] == "RETRAIN_REQUESTED" and v["event_id"] == "local-event-1"
+                   for v in state["evidence"].values())
     assert any(v["action"] in ("PROMOTE", "REJECT") for v in state["evidence"].values())
     assert state["predictions"]["local-event-3"]["model_sha256"] == a.model[1]["model_sha256"]
     assert state["predictions"]["local-event-3"]["status"] == "PREDICTED"
@@ -126,6 +133,10 @@ def main():
               "deadline_failures": state["deadline_failures"], "conflicting_retries": state["conflicts"],
               "minimum_submission_margin_seconds": min(state["deadlines"][event] - t for event, t in state["accepted_at"].items()),
               "final_settled": a.s["final_settled"], "retrain_counts": a.s["retrain_counts"],
+              "volume_skewness": triggers[0]["details"]["measurements"]["volume_skewness"],
+              "missing_volume": {"abstained": invalid["status"] == "ABSTAINED",
+                                 "drift_detected": invalid["drift_detected"],
+                                 "incumbent_retained": True, "retrain_triggered": False},
               "serving_model": a.model[1], "authenticated_http_requests": len(state["requests"])}
     atomic_json("evidence/local-http-demo.json", report)
     for filename in ("predictions.jsonl", "agent_events.jsonl", "agent_receipts.jsonl"):
