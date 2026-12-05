@@ -374,6 +374,13 @@ class Agent:
         self.refresh_metrics()
 
     def tick(self):
+        try:
+            candidate = load(self.root)
+            if not self.model or candidate[1]["model_version"] != self.model[1]["model_version"]:
+                self.model = candidate
+                self.event("PROMOTE", "VERIFIED_MANIFEST_RELOAD", {"serving": candidate[1]})
+        except (OSError, ValueError, KeyError):
+            pass
         if self.c.mode != "replay":
             return self.c.poll
         self.training_tick()

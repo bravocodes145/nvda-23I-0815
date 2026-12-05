@@ -68,7 +68,7 @@ def main():
         else:
             bars = read_csv(c.dataset)
         try:
-            incumbent = load(root)
+            incumbent = load(root) if c.mode == "replay" else None
         except FileNotFoundError:
             incumbent = None
         candidate = train(bars, root, incumbent)

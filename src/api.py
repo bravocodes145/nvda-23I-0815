@@ -15,9 +15,8 @@ def create_app(config=None):
         app.state.agent = Agent(config or Config.env())
         agent = app.state.agent
         thread = None
-        if agent.c.mode == "replay":
-            thread = threading.Thread(target=agent.run, daemon=True)
-            thread.start()
+        thread = threading.Thread(target=agent.run, daemon=True)
+        thread.start()
         yield
         agent.stop.set()
         if thread:

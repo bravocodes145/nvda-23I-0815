@@ -242,6 +242,31 @@ def test_quality_gate_accept_reject_and_rollback(tmp_path, bars, monkeypatch):
         load(tmp_path)
 
 
+def test_real_regime_reversal_candidate_rejected(tmp_path, bars, monkeypatch):
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    close = 100.0
+    for i, row in enumerate(bars):
+        opening = close
+        change = -0.02 if i >= 256 or i % 10 == 0 else 0.01
+        close *= 1 + change
+        row.update(open=opening, close=close, low=min(opening, close) * 0.99, high=max(opening, close) * 1.01)
+    result = train(bars, tmp_path)
+    assert result[1]["validation"]["brier"] > 0.30
+    assert not result[1]["gate"]["passed"]
+    assert not promote(tmp_path, result)
+
+
+def test_nan_snapshot_archived_before_abstention(config, bars):
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    bars[-1]["close"] = float("nan")
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    assert a.s["latest"]["reason_code"] == "INVALID_DATA"
+    assert a.s["latest"]["data_sha256"] is None
+    a.close()
+
+
 def test_finished_settles_final_label_and_evidence(config, bars):
     config.mode = "replay"
     a = Agent(config, accepted)
