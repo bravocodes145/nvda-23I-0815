@@ -1,0 +1,14 @@
+{
+  "roll_no": "23I-0815",
+  "student_name": "Rayyan Qamar Hashmi",
+  "repo_url": "https://github.com/bravocodes145/nvda-23I-0815",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose exec app python -m pytest -q",
+  "train_command": "docker compose exec app python -m src.cli train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "challenge_path": "challenge.md"
+}

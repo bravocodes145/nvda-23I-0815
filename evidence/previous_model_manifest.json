@@ -40,5 +40,7 @@
   ],
   "model_path": "models/nvda-198e3e188fc1.joblib",
   "mlflow_run_id": "86d3e2d87964483baf713de4e387c6b0",
-  "model_sha256": "4ff6c4acce7de6fb2edd996b9db6c02333b80838afd9449fd414cad72968303c"
+  "model_sha256": "4ff6c4acce7de6fb2edd996b9db6c02333b80838afd9449fd414cad72968303c",
+  "dataset_dvc_path": "data/initial.csv.dvc",
+  "dataset_git_revision": "c2ceba9"
 }

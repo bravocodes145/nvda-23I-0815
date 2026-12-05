@@ -145,6 +145,20 @@ def test_timeout_retry_preserves_exact_payload(config, bars):
     b.close()
 
 
+def test_lost_receipt_recovered_after_event_closes(config, bars):
+    config.mode = "replay"
+    a = Agent(config, lambda *args, **kwargs: (None, None, {}))
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    d = a.s["decisions"]["local-test:e1"]
+    original = copy.deepcopy(d["payload"])
+    d.update(deadline="2000-01-01T00:00:00Z", retry_at=0)
+    a.transport = accepted
+    a.submit("local-test:e1", recover=True)
+    assert d["receipt"] and d["payload"] == original
+    a.close()
+
+
 def test_invalid_snapshot_abstains_and_archives(config, bars):
     config.mode = "replay"
     a = Agent(config, accepted)
@@ -242,7 +256,7 @@ def test_quality_gate_accept_reject_and_rollback(tmp_path, bars, monkeypatch):
         load(tmp_path)
 
 
-def test_real_regime_reversal_candidate_rejected(tmp_path, bars, monkeypatch):
+def test_real_regime_reversal_candidate_rejected(config, bars, monkeypatch):
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     close = 100.0
     for i, row in enumerate(bars):
@@ -250,10 +264,21 @@ def test_real_regime_reversal_candidate_rejected(tmp_path, bars, monkeypatch):
         change = -0.02 if i >= 256 or i % 10 == 0 else 0.01
         close *= 1 + change
         row.update(open=opening, close=close, low=min(opening, close) * 0.99, high=max(opening, close) * 1.01)
-    result = train(bars, tmp_path)
-    assert result[1]["validation"]["brier"] > 0.30
+    config.mode = "replay"
+    a = Agent(config, accepted)
+    original = a.model[1]["model_sha256"]
+    s = session(bars)
+    a.process(s, snap(bars, s))
+    assert a.s["retrain"] is not None
+    a.training_tick()
+    result = a.future.result(timeout=90)
+    assert result[1]["validation"]["brier"] > result[1]["baseline"]["brier"] + 0.02
     assert not result[1]["gate"]["passed"]
-    assert not promote(tmp_path, result)
+    a.training_tick()
+    assert a.s["retrain_counts"]["rejected"] == 1
+    assert a.model[1]["model_sha256"] == original
+    assert load(config.evidence)[1]["model_sha256"] == original
+    a.close()
 
 
 def test_nan_snapshot_archived_before_abstention(config, bars):

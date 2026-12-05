@@ -282,12 +282,13 @@ class Agent:
             except (TypeError, ValueError):
                 return time.time() + 1
 
-    def submit(self, key):
+    def submit(self, key, recover=False):
         d = self.s["decisions"][key]
         if d["receipt"] or d["terminal"] or time.time() < d["retry_at"]:
             return
         remaining = epoch(d["deadline"]) - time.time()
-        if remaining <= 0:
+        recovering = recover and d.get("uncertain", False)
+        if remaining <= 0 and not recovering:
             d["terminal"] = True
             self.event("ERROR", "PREDICTION_DEADLINE_EXPIRED", {}, d["payload"]["event_id"])
             self.save()
@@ -295,13 +296,14 @@ class Agent:
         d["attempts"] += 1
         self.s["latest"] = d["payload"]
         self.save()
-        code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=min(5, remaining))
+        code, receipt, headers = self.transport("POST", "/v1/predictions", d["payload"], timeout=5 if recovering else min(5, remaining))
         accepted = code in (200, 201) and isinstance(receipt, dict) and receipt.get("status") == "ACCEPTED" and receipt.get("receipt_id")
         self.append("predictions.jsonl", {"timestamp_utc": now(), "roll_no": self.c.roll,
                     "session_id": self.c.session, "event_id": d["payload"]["event_id"], "attempt_no": d["attempts"],
                     "payload": d["payload"], "http_status": code, "receipt": receipt,
                     "error": None if accepted else "No accepted central receipt"})
         if accepted:
+            d["uncertain"] = False
             d["receipt"] = receipt
             self.s["last_receipt_id"] = receipt["receipt_id"]
             self.predictions.labels(d["payload"]["status"]).inc()
@@ -311,6 +313,7 @@ class Agent:
             self.s["submission_failures"] += 1
             d["terminal"] = code is not None and code not in (408, 429) and code < 500
             d["retry_at"] = self.retry_time(headers)
+            d["uncertain"] = code is None or code in (200, 201) or (code is not None and code >= 500)
             self.event("ERROR", "SUBMISSION_FAILED", {"http_status": code, "terminal": d["terminal"]}, d["payload"]["event_id"])
         self.save()
 
@@ -407,8 +410,15 @@ class Agent:
                 if code == 200 and isinstance(snapshot, dict):
                     self.process(session, snapshot)
             elif key in self.s["decisions"]:
-                self.submit(key)
+                self.submit(key, recover=True)
+        elif phase == "CLOSED":
+            key = self.c.session + ":" + str(session.get("event_id"))
+            if key in self.s["decisions"]:
+                self.submit(key, recover=True)
         elif phase == "FINISHED":
+            for key, decision in self.s["decisions"].items():
+                if decision.get("uncertain"):
+                    self.submit(key, recover=True)
             if not self.s.get("final_settled"):
                 code, snapshot, _ = self.transport("GET", f"/v1/bars?limit={self.c.limit}", timeout=5)
                 if code == 200 and isinstance(snapshot, dict) and snapshot.get("session_id") == self.c.session and snapshot.get("as_of") == session.get("as_of"):

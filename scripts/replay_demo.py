@@ -1,0 +1,122 @@
+"""Real HTTP replay against a local fixture; receipts are TEST ONLY, never instructor evidence."""
+import copy
+import json
+import tempfile
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from src.config import Config
+from src.data import atomic_json, read_csv
+from src.runtime import Agent
+
+
+def main():
+    bars = read_csv("data/nvda.csv")
+    day = date.fromisoformat(bars[-1]["date"])
+    for i in range(48):
+        day += timedelta(days=1)
+        while day.weekday() >= 5:
+            day += timedelta(days=1)
+        opening = bars[-1]["close"]
+        close = opening * (1.08 if i % 2 else 0.93)
+        bars.append({"date": day.isoformat(), "open": opening, "close": close,
+                     "low": min(opening, close) * 0.99, "high": max(opening, close) * 1.01,
+                     "volume": 2000000000 + i * 10000})
+    state = {"index": 0, "predictions": {}, "evidence": {}, "requests": []}
+    starts = [len(bars) - 3, len(bars) - 2, len(bars) - 1]
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def reply(self, code, body):
+            data = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.headers.get("Authorization") != "Bearer local-test-secret":
+                return self.reply(401, {})
+            state["requests"].append(self.path)
+            i = state["index"]
+            n = starts[i] if i < 3 else len(bars)
+            event = f"local-event-{i}" if i < 3 else None
+            if self.path == "/v1/session":
+                self.reply(200, {"session_id": "local-http-demo", "symbol": "NVDA", "mode": "REPLAY",
+                    "phase": "OPEN" if i < 3 else "FINISHED", "as_of": bars[n - 1]["date"],
+                    "next_session": bars[n]["date"] if i < 3 else None, "event_id": event,
+                    "deadline_utc": datetime.fromtimestamp(time.time() + 60, timezone.utc).isoformat() if i < 3 else None,
+                    "poll_seconds": 0.1, "evidence_deadline_utc": datetime.fromtimestamp(time.time() + 600, timezone.utc).isoformat()})
+            elif self.path.startswith("/v1/bars?"):
+                rows = copy.deepcopy(bars[max(0, n - 750):n])
+                if i == 1:
+                    rows[-1]["volume"] = -1
+                self.reply(200, {"session_id": "local-http-demo", "event_id": event,
+                                 "as_of": bars[n - 1]["date"], "bars": rows})
+            else:
+                self.reply(404, {})
+
+        def do_POST(self):
+            if self.headers.get("Authorization") != "Bearer local-test-secret":
+                return self.reply(401, {})
+            p = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            collection = state["predictions"] if self.path == "/v1/predictions" else state["evidence"]
+            key = p["event_id"] if self.path == "/v1/predictions" else p["evidence_id"]
+            if key in collection and collection[key] != p:
+                return self.reply(409, {})
+            existing = key in collection
+            collection[key] = p
+            if self.path == "/v1/predictions" and not existing:
+                state["index"] += 1
+            self.reply(200 if existing else 201, {"receipt_id": "LOCAL_TEST_ONLY_" + key,
+                        "accepted_at": datetime.now(timezone.utc).isoformat(), "status": "ACCEPTED"})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    root = Path("runtime/http-demo")
+    root.mkdir(parents=True, exist_ok=True)
+    # Each run gets isolated state; no prior test acceptance can hide a duplicate bug.
+    directory = tempfile.mkdtemp(prefix="run-", dir=root)
+    c = Config("23I-0815", "replay", "data/nvda.csv", directory,
+               f"http://127.0.0.1:{server.server_port}", "local-test-secret", "local-http-demo", 0.1)
+    a = Agent(c)
+    worker = threading.Thread(target=a.run, daemon=True)
+    worker.start()
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        if a.s.get("final_settled") and not a.future and not a.s["retrain"] and all(v["receipt"] or v["terminal"] for v in a.s["outbox"].values()):
+            break
+        time.sleep(0.2)
+    a.stop.set()
+    worker.join(timeout=10)
+    a.close()
+    server.shutdown()
+    assert len(state["predictions"]) == 3, state["predictions"]
+    assert state["predictions"]["local-event-1"]["reason_code"] == "INVALID_DATA"
+    assert state["predictions"]["local-event-2"]["status"] == "PREDICTED"
+    assert a.s["final_settled"]
+    assert any(v["action"] == "RETRAIN_REQUESTED" for v in state["evidence"].values())
+    assert any(v["action"] in ("PROMOTE", "REJECT") for v in state["evidence"].values())
+    report = {"scope": "LOCAL HTTP FIXTURE ONLY; no instructor calls or receipts", "runtime_path": directory,
+              "predictions": state["predictions"], "evidence_records": len(state["evidence"]),
+              "final_settled": a.s["final_settled"], "retrain_counts": a.s["retrain_counts"],
+              "serving_model": a.model[1], "authenticated_http_requests": len(state["requests"])}
+    atomic_json("evidence/local-http-demo.json", report)
+    for filename in ("predictions.jsonl", "agent_events.jsonl", "agent_receipts.jsonl"):
+        import shutil
+        out = Path("evidence/local-replay")
+        out.mkdir(exist_ok=True)
+        shutil.copyfile(Path(directory) / filename, out / filename)
+    print(json.dumps({"accepted_test_decisions": 3, "retrain_counts": a.s["retrain_counts"],
+                      "evidence": "evidence/local-http-demo.json"}))
+
+
+if __name__ == "__main__":
+    main()

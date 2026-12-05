@@ -24,9 +24,11 @@ services:
     image: ghcr.io/mlflow/mlflow:v3.18.0
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
-    command: ["python /seed/init_mlflow.py && exec mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts --allowed-hosts 'mlflow:5000,localhost:*,127.0.0.1:*'"]
+    command: ["python /seed/init_mlflow.py && exec mlflow server --host 0.0.0.0 --port 5000 --workers 1 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts --allowed-hosts 'mlflow:5000,localhost:*,127.0.0.1:*'"]
     environment:
       MLFLOW_ENABLE_TELEMETRY: "false"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
     volumes:
       - mlflow-data:/mlflow
       - ./evidence/mlflow-seed:/seed/mlflow-seed:ro
